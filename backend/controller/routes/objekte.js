@@ -3,13 +3,14 @@
 import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import * as objektModel from "../../model/objektModel.js";
+import { vorwarnungFuer } from "../../model/einstellungenModel.js";
 import * as db from "../../model/database.js";
 
 const router = express.Router();
 
-// API-Endpunkt: alle Objekte mit Ampel + Compliance-Score
+// API-Endpunkt: alle Objekte mit Ampel + Nachweisquote
 router.get("/api/objekte", requireAuth, (req, res) => {
-  res.json({ success: true, objekte: objektModel.listeMitKennzahlen() });
+  res.json({ success: true, objekte: objektModel.listeMitKennzahlen(vorwarnungFuer(req)) });
 });
 
 // API-Endpunkt: Objekt anlegen
@@ -18,17 +19,31 @@ router.post("/api/objekte", requireAuth, (req, res) => {
   res.status(result.success ? 201 : 400).json(result);
 });
 
-// API-Endpunkt: Objekt-Detail (Positionen, Jahresplan, LV-Dokumente)
+// API-Endpunkt: Objekt-Detail (Anlagen, Positionen, Termine, LV-Dokumente)
 router.get("/api/objekte/:id", requireAuth, (req, res) => {
-  const objekt = objektModel.detail(Number(req.params.id));
+  const objekt = objektModel.detail(Number(req.params.id), vorwarnungFuer(req));
   if (!objekt) return res.status(404).json({ success: false, message: "Objekt nicht gefunden." });
   res.json({ success: true, objekt });
 });
 
-// API-Endpunkt: Objekt löschen (inkl. Positionen, Termine, Protokolle per CASCADE)
+// API-Endpunkt: Objekt löschen (inkl. Anlagen, Positionen, Termine, Protokolle per CASCADE)
 router.delete("/api/objekte/:id", requireAuth, (req, res) => {
   const geloescht = db.deleteObjekt(Number(req.params.id));
   res.status(geloescht ? 200 : 404).json({ success: Boolean(geloescht) });
+});
+
+// API-Endpunkt: anstehende Wartungen und SV-Prüfungen der nächsten 3, 6, 9 oder 12 Monate
+// Filter: objektId (ohne = alle Objekte). Überfälliges steht nicht in der Vorschau.
+router.get("/api/vorschau", requireAuth, (req, res) => {
+  const monate = Number(req.query.monate) || 6;
+  if (![3, 6, 9, 12].includes(monate)) {
+    return res.status(400).json({ success: false, message: "monate muss 3, 6, 9 oder 12 sein." });
+  }
+  const objektId = Number(req.query.objektId) || null;
+  if (objektId && !db.getObjektById(objektId)) {
+    return res.status(404).json({ success: false, message: "Objekt nicht gefunden." });
+  }
+  res.json({ success: true, monate, vorschau: objektModel.vorschauFuer({ objektId, monate, vorwarnungMonate: vorwarnungFuer(req) }) });
 });
 
 export default router;

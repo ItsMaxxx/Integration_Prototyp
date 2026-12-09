@@ -11,7 +11,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
-import { LV_POSITIONEN, NACHUNTERNEHMER } from "./demo-daten.js";
+import { LV_POSITIONEN, NACHUNTERNEHMER, ANLAGEN_STAMMDATEN } from "./demo-daten.js";
 import { berechneFaelligkeiten, isoDatum, heuteIso } from "../controller/lib/plan.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -99,6 +99,7 @@ function protokollAufzug() {
     doc.fontSize(10).font("Helvetica");
     doc.text(`Objekt: ${OBJEKT}`);
     doc.text(`Anlage: ${p.anlage} (Fabrik-Nr. 4711-0815)`);
+    doc.text(`Equipment-Nr.: ${ANLAGEN_STAMMDATEN[p.anlage].equipmentNr}`);
     doc.text(`Bezug: LV-Pos. ${p.posNr}`);
     doc.text(`Grundlage: ${p.norm}`);
     doc.text(`Wartungsdatum: ${deutsch(letzteVergangeneFrist("1.1"), -4)}`).moveDown();
@@ -146,6 +147,22 @@ function protokollRltMehrdeutig() {
   fs.writeFileSync(path.join(ziel, "protokoll-rlt-mehrdeutig.txt"), text, "utf8");
 }
 
+// Wie oben, aber mit Equipment-Nr. der RLT Nord → wird ohne Positionsnummer „sicher“ zugeordnet (AP3)
+function protokollRltEquipment() {
+  const text = [
+    "Kurzbericht Lüftungswartung",
+    `Objekt: ${OBJEKT}`,
+    `Equipment-Nr.: ${ANLAGEN_STAMMDATEN["RLT-Anlage Bürotrakt Nord"].equipmentNr}`,
+    `Datum: ${deutsch(letzteVergangeneFrist("3.1"), -6)}`,
+    "",
+    "RLT-Anlage gewartet, Filter F7 gewechselt, Keilriemen geprüft, Hygienesichtprüfung nach VDI 6022 durchgeführt.",
+    "",
+    "Mängel: keine",
+    "Techniker: Hausmeisterei / Team HLS",
+  ].join("\n");
+  fs.writeFileSync(path.join(ziel, "protokoll-rlt-equipment.txt"), text, "utf8");
+}
+
 // Kein Bezug zum Objekt → bleibt ohne Vorschlag in der Prüf-Warteschlange
 function protokollUnbekannt() {
   const text = [
@@ -173,5 +190,6 @@ await lvPdf();
 await protokollAufzug();
 await protokollBma();
 protokollRltMehrdeutig();
+protokollRltEquipment();
 protokollUnbekannt();
 console.log(`Beispieldateien in ${ziel} erzeugt.`);

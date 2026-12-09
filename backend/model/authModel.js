@@ -39,7 +39,7 @@ export function seedDemoBenutzer() {
     email: process.env.DEMO_EMAIL.trim().toLowerCase(),
     passwortHash: hashPasswort(process.env.DEMO_PASSWORT),
     name: "Martin Schneider",
-    rolle: "objektleiter",
+    rolle: "objektleitung",
   });
   console.log(styleText("green", `Demo-Benutzer ${process.env.DEMO_EMAIL} angelegt.`));
   return true;

@@ -107,8 +107,8 @@ export default function Hilfe() {
                 Zutun</em> zugeordnet wurden. Je höher, desto mehr Arbeit nimmt PROOFM ab.
               </li>
               <li>
-                <strong>Eskalationen:</strong> Alle Termine, die überfällig sind oder in den nächsten 4 Wochen fällig
-                werden. Die Liste ist nach Dringlichkeit sortiert, der am längsten überfällige Termin steht oben.
+                <strong>Eskalationen:</strong> Alle Termine, die überfällig sind oder jetzt beauftragt werden müssen.
+                Die Liste ist nach Dringlichkeit sortiert, der am längsten überfällige Termin steht oben.
               </li>
             </ul>
           </Abschnitt>
@@ -191,12 +191,16 @@ export default function Hilfe() {
             <table className="hilfe__tabelle">
               <tbody>
                 <tr><td><Ampel farbe="gruen" /></td><td>Ein Protokoll ist zugeordnet, die Pflicht ist erfüllt.</td></tr>
-                <tr><td><Ampel farbe="gelb" /></td><td>Noch nicht nachgewiesen, die Frist endet in höchstens 4 Wochen.</td></tr>
+                <tr><td><Ampel farbe="gelb" /></td><td>Die Vorwarnzeit läuft und die Leistung ist noch nicht vergeben: jetzt beauftragen.</td></tr>
                 <tr><td><Ampel farbe="rot" /></td><td>Die Frist ist abgelaufen und es fehlt ein Nachweis. Hier droht eine Pönale.</td></tr>
-                <tr><td><Ampel farbe="grau" /></td><td>Liegt mehr als 4 Wochen in der Zukunft, es ist noch nichts zu tun.</td></tr>
+                <tr><td><Ampel farbe="grau" /></td><td>Im Plan: an einen Nachunternehmer oder eine Kostenstelle vergeben, oder die Vorwarnzeit hat noch nicht begonnen.</td></tr>
               </tbody>
             </table>
-            <p className="leise">Die Frist eines Termins ist immer der letzte Tag des jeweiligen Monats.</p>
+            <p className="leise">
+              Die Frist eines Termins ist immer der letzte Tag des jeweiligen Monats. Die Vorwarnzeit beträgt
+              standardmäßig 9 Monate; bei kürzerem Turnus beginnt sie mit der letzten planmäßigen Durchführung.
+              SV-Prüfungen rechnen ihre nächste Frist ab dem tatsächlichen Prüfdatum.
+            </p>
           </Abschnitt>
 
           <Abschnitt id="zuordnung" titel="Wie werden Protokolle zugeordnet?">
@@ -232,7 +236,7 @@ export default function Hilfe() {
               <dt>Disposition</dt>
               <dd>Die Festlegung, wer eine Position erledigt: <em>intern</em> (eigenes Personal, Kostenstelle) oder <em>extern</em> (Nachunternehmer).</dd>
               <dt>Eskalation</dt>
-              <dd>Ein Termin, der überfällig ist (rot) oder bald fällig wird (gelb).</dd>
+              <dd>Ein Termin, der überfällig ist (rot) oder jetzt beauftragt werden muss (gelb).</dd>
               <dt>Frist</dt>
               <dd>Der Tag, bis zu dem eine Wartung nachgewiesen sein muss. Das ist immer das Monatsende.</dd>
               <dt>Gewerk</dt>

@@ -20,10 +20,15 @@ router.patch("/api/positionen/:id", requireAuth, (req, res) => {
   res.status(geaendert ? 200 : 404).json({ success: Boolean(geaendert) });
 });
 
-// API-Endpunkt: Position löschen (Termine werden per CASCADE entfernt)
+// API-Endpunkt: Position löschen (Termine per CASCADE; eine Anlage ohne Leistung wird mit entfernt)
 router.delete("/api/positionen/:id", requireAuth, (req, res) => {
-  const geloescht = db.deletePosition(Number(req.params.id));
-  res.status(geloescht ? 200 : 404).json({ success: Boolean(geloescht) });
+  const position = db.getPositionById(Number(req.params.id));
+  if (!position) return res.status(404).json({ success: false });
+  db.transaction(() => {
+    db.deletePosition(position.id);
+    db.deleteLeereAnlagen(position.objekt_id);
+  });
+  res.json({ success: true });
 });
 
 export default router;

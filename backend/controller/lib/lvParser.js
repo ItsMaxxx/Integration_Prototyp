@@ -1,6 +1,6 @@
 "use strict";
 
-import { findeNormen, zyklusInMonate, erzeugeStichworte, normalisiere } from "./fachbegriffe.js";
+import { findeNormen, zyklusInMonate, erzeugeStichworte, normalisiere, erkenneArt } from "./fachbegriffe.js";
 
 // Regelbasierte LV-Extraktion.
 // Ergebnis ist immer eine Liste von Positions-Vorschlägen, die der Objektleiter vor dem Übernehmen prüft.
@@ -119,7 +119,7 @@ export function parseText(text) {
   return positionen;
 }
 
-// Gemeinsame Nachbearbeitung: Standardwerte, Gewerk raten, Stichworte erzeugen
+// Gemeinsame Nachbearbeitung: Standardwerte, Gewerk und Art raten, Stichworte erzeugen
 export function vervollstaendige(p) {
   const position = {
     posNr: p.posNr ?? null,
@@ -127,13 +127,46 @@ export function vervollstaendige(p) {
     gewerk: p.gewerk || rateGewerk(`${p.anlage} ${p.leistung || ""} ${p.norm || ""}`),
     leistung: p.leistung ?? null,
     norm: p.norm ?? null,
+    art: ARTEN.includes(p.art) ? p.art : erkenneArt(p.leistung, p.anlage),
     zyklusMonate: p.zyklusMonate || 12,
     zyklusErkannt: Boolean(p.zyklusMonate),
     preis: p.preis ?? null,
     verantwortung: p.verantwortung === "extern" ? "extern" : "intern",
   };
+  // Optionale Zuordnung zu einer bestehenden Anlage bzw. einer Gruppe aus der Vorschau (LV-Assistent)
+  if (p.anlageId) position.anlageId = Number(p.anlageId);
+  if (p.anlageGruppe) position.anlageGruppe = String(p.anlageGruppe);
   position.stichworte = erzeugeStichworte(position.anlage, position.gewerk, position.leistung);
   return position;
+}
+
+const ARTEN = ["wartung", "sv_pruefung", "sonstiges"];
+
+// Vergleichsschlüssel für Anlagennamen: Groß-/Kleinschreibung, Satzzeichen und Klammerzusätze egal
+export function anlagenSchluessel(name) {
+  return normalisiere(name)
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[^a-z0-9äöüß]+/g, " ")
+    .trim();
+}
+
+// Positionen mit gleichem Anlagennamen werden als eine Anlage vorgeschlagen (Aufzug: Wartung + Hauptprüfung).
+// Eine explizite anlageGruppe aus der Vorschau hat Vorrang, damit gleichnamige Anlagen getrennt bleiben können.
+// Ergebnis: [{ schluessel, bezeichnung, gewerk, positionen: [Index in der Eingabe] }] in Reihenfolge des ersten Auftretens
+export function gruppiereAnlagen(positionen) {
+  const gruppen = new Map();
+  positionen.forEach((p, index) => {
+    const bezeichnung = String(p.anlage || "").trim();
+    const schluessel = p.anlageGruppe ? `gruppe:${p.anlageGruppe}` : anlagenSchluessel(bezeichnung);
+    if (!schluessel) return;
+    if (!gruppen.has(schluessel)) {
+      gruppen.set(schluessel, { schluessel, bezeichnung, gewerk: p.gewerk || null, positionen: [] });
+    }
+    const gruppe = gruppen.get(schluessel);
+    if (!gruppe.gewerk && p.gewerk) gruppe.gewerk = p.gewerk;
+    gruppe.positionen.push(index);
+  });
+  return [...gruppen.values()];
 }
 
 function parsePreis(wert) {

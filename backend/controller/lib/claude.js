@@ -128,14 +128,17 @@ export async function analysiereProtokoll({ dateipfad, text, kandidaten }) {
     const liste = kandidaten
       .map(
         (t) =>
-          `- termin_id=${t.id} | Pos ${t.pos_nr || "-"} | ${t.anlage} | ${t.leistung || ""} | Norm: ${t.norm || "-"} | Frist: ${t.faellig_am}`,
+          `- termin_id=${t.id} | Pos ${t.pos_nr || "-"} | ${t.anlage}${t.equipment_nr ? ` (Equipment-Nr. ${t.equipment_nr})` : ""} | ` +
+          `${t.art === "sv_pruefung" ? "SV-Prüfung" : t.art === "wartung" ? "Wartung" : "Leistung"}: ${t.leistung || ""} | ` +
+          `Norm: ${t.norm || "-"} | Frist: ${t.faellig_am}`,
       )
       .join("\n");
     inhalt.push({
       type: "text",
       text:
         `Offene Wartungstermine dieses Objekts:\n${liste}\n\n` +
-        "Ordne das Wartungsprotokoll genau einem offenen Termin zu: gleiche Anlage und Leistung, und bei mehreren Terminen derselben " +
+        "Ordne das Wartungsprotokoll genau einem offenen Termin zu: gleiche Anlage und Leistung (Wartung und SV-Prüfung derselben " +
+        "Anlage sind verschiedene Pflichten; eine im Protokoll genannte Equipment-Nr. ist das sicherste Merkmal), und bei mehreren Terminen derselben " +
         "Position der, dessen Frist am besten zum Durchführungsdatum passt. Ist keine Zuordnung belastbar, gib termin_id=null. " +
         "konfidenz zwischen 0 und 1 – nur ≥ 0.8, wenn Anlage und Leistung eindeutig übereinstimmen. " +
         "durchfuehrung_am im Format YYYY-MM-DD. maengel: jeder im Protokoll festgestellte Mangel als kurzer Satz (leer, wenn keine).",

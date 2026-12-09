@@ -19,6 +19,22 @@ const dbExisted = fs.existsSync(dbPath);
 const db = new DatabaseSync(dbPath);
 db.exec("PRAGMA foreign_keys = ON;");
 
+// Es gibt keine Migrationen. Eine Datenbank aus einer älteren Version würde mit CREATE ... IF NOT EXISTS
+// unbemerkt ihre alten Tabellen behalten; deshalb hier lieber mit einer klaren Anleitung abbrechen.
+export const SCHEMA_VERSION = 2;
+if (dbExisted) {
+  const hatTabellen = db.prepare(`SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'objekte'`).get().n > 0;
+  const version = db.prepare("PRAGMA user_version").get().user_version;
+  if (hatTabellen && version < SCHEMA_VERSION) {
+    const meldung =
+      `Die Datenbank ${dbPath} hat Schema v${version || 1}, PROOFM braucht Schema v${SCHEMA_VERSION}. ` +
+      `Bitte zurücksetzen: Docker → "docker compose down -v", lokal → Ordner backend/data löschen. ` +
+      `Beim nächsten Start werden Demo-Benutzer und Demo-Daten neu angelegt.`;
+    console.error(styleText("red", meldung));
+    throw new Error(meldung);
+  }
+}
+
 // Schema ist idempotent (CREATE ... IF NOT EXISTS) und wird bei jedem Start ausgeführt
 try {
   db.exec(fs.readFileSync(schemaPath, "utf8"));
@@ -48,40 +64,127 @@ export function transaction(fn) {
   }
 }
 
+// Lesbare Kennungen wie PR-2026-0187 oder M-2026-0141: laufende Nummer je Präfix und Jahr
+export function naechsteNummer(tabelle, praefix, jahr) {
+  if (!["protokolle", "maengel"].includes(tabelle)) throw new Error(`Keine Nummern für ${tabelle}`);
+  const { hoechste } = db
+    .prepare(`SELECT MAX(CAST(substr(nummer, ?) AS INTEGER)) AS hoechste FROM ${tabelle} WHERE nummer LIKE ?`)
+    .get(praefix.length + 7, `${praefix}-${jahr}-%`);
+  return `${praefix}-${jahr}-${String((hoechste || 0) + 1).padStart(4, "0")}`;
+}
+
+const aktuellesJahr = () => new Date().getFullYear();
+
+// ---------------------------------------------------------------------------
+// Einheiten (Unternehmen › Niederlassung › Bereich)
+// ---------------------------------------------------------------------------
+
+export const insertEinheit = ({ parentId, typ, name, slug, zielQuote, freigabeGrenzeEur }) =>
+  db
+    .prepare(`INSERT INTO einheiten (parent_id, typ, name, slug, ziel_quote, freigabe_grenze_eur) VALUES (?, ?, ?, ?, ?, ?)`)
+    .run(parentId ?? null, typ, name, slug, zielQuote ?? null, freigabeGrenzeEur ?? null).lastInsertRowid;
+
+export const getAlleEinheiten = () =>
+  db.prepare(`SELECT id, parent_id, typ, name, slug, ziel_quote, freigabe_grenze_eur FROM einheiten ORDER BY name`).all();
+
 // ---------------------------------------------------------------------------
 // Benutzer
 // ---------------------------------------------------------------------------
 
 // Query für: Login
 export const getBenutzerByEmail = (email) =>
-  db.prepare(`SELECT id, email, passwort_hash, name, rolle FROM benutzer WHERE email = ?`).get(email);
+  db.prepare(`SELECT id, email, passwort_hash, name, rolle, einheit_id, objekt_id FROM benutzer WHERE email = ?`).get(email);
 
 export const countBenutzer = () => db.prepare(`SELECT COUNT(*) AS anzahl FROM benutzer`).get().anzahl;
 
-export const insertBenutzer = ({ email, passwortHash, name, rolle }) =>
+export const insertBenutzer = ({ email, passwortHash, name, rolle, einheitId, objektId }) =>
   db
-    .prepare(`INSERT INTO benutzer (email, passwort_hash, name, rolle) VALUES (?, ?, ?, ?)`)
-    .run(email, passwortHash, name, rolle).lastInsertRowid;
+    .prepare(`INSERT INTO benutzer (email, passwort_hash, name, rolle, einheit_id, objekt_id) VALUES (?, ?, ?, ?, ?, ?)`)
+    .run(email, passwortHash, name, rolle, einheitId ?? null, objektId ?? null).lastInsertRowid;
+
+export const getEinstellungen = (benutzerId) =>
+  db
+    .prepare(
+      `SELECT benutzer_id, vorwarnung_monate, vorwarnung_wartung_monate, benachrichtigungen, startseite
+       FROM benutzer_einstellungen WHERE benutzer_id = ?`,
+    )
+    .get(benutzerId);
 
 // ---------------------------------------------------------------------------
 // Objekte
 // ---------------------------------------------------------------------------
 
-export const getAlleObjekte = () =>
-  db.prepare(`SELECT id, name, adresse, auftraggeber, plan_start, portal_token FROM objekte ORDER BY name`).all();
+const OBJEKT_SELECT = `
+  SELECT o.id, o.einheit_id, o.name, o.slug, o.adresse, o.auftraggeber, o.plan_start, o.portal_token,
+         e.name AS bereich_name, e.slug AS bereich_slug
+  FROM objekte o LEFT JOIN einheiten e ON e.id = o.einheit_id`;
 
-export const getObjektById = (id) =>
-  db.prepare(`SELECT id, name, adresse, auftraggeber, plan_start, portal_token FROM objekte WHERE id = ?`).get(id);
+export const getAlleObjekte = () => db.prepare(`${OBJEKT_SELECT} ORDER BY o.name`).all();
+
+export const getObjektById = (id) => db.prepare(`${OBJEKT_SELECT} WHERE o.id = ?`).get(id);
 
 export const getObjektByPortalToken = (token) =>
   db.prepare(`SELECT id, name, adresse, auftraggeber FROM objekte WHERE portal_token = ?`).get(token);
 
-export const insertObjekt = ({ name, adresse, auftraggeber, planStart, portalToken }) =>
+// Slugs der Objekte, die sich eine Einheit teilen (für eindeutige Adressen)
+export const getObjektSlugs = (einheitId) =>
   db
-    .prepare(`INSERT INTO objekte (name, adresse, auftraggeber, plan_start, portal_token) VALUES (?, ?, ?, ?, ?)`)
-    .run(name, adresse, auftraggeber, planStart, portalToken).lastInsertRowid;
+    .prepare(`SELECT slug FROM objekte WHERE einheit_id IS ?`)
+    .all(einheitId ?? null)
+    .map((r) => r.slug);
+
+export const insertObjekt = ({ einheitId, name, slug, adresse, auftraggeber, planStart, portalToken }) =>
+  db
+    .prepare(
+      `INSERT INTO objekte (einheit_id, name, slug, adresse, auftraggeber, plan_start, portal_token) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(einheitId ?? null, name, slug, adresse, auftraggeber, planStart, portalToken).lastInsertRowid;
 
 export const deleteObjekt = (id) => db.prepare(`DELETE FROM objekte WHERE id = ?`).run(id).changes;
+
+// ---------------------------------------------------------------------------
+// Anlagen
+// ---------------------------------------------------------------------------
+
+export const insertAnlage = (a) =>
+  db
+    .prepare(
+      `INSERT INTO anlagen (objekt_id, bezeichnung, slug, gewerk, standort, equipment_nr, hersteller, baujahr,
+                            pruforganisation, ansprechpartner, stichworte)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      a.objektId,
+      a.bezeichnung,
+      a.slug,
+      a.gewerk ?? null,
+      a.standort ?? null,
+      a.equipmentNr ?? null,
+      a.hersteller ?? null,
+      a.baujahr ?? null,
+      a.pruforganisation ?? null,
+      a.ansprechpartner ?? null,
+      a.stichworte ?? null,
+    ).lastInsertRowid;
+
+export const getAnlagenByObjekt = (objektId) =>
+  db
+    .prepare(
+      `SELECT a.*,
+              (SELECT COUNT(*) FROM positionen p WHERE p.anlage_id = a.id) AS anzahl_leistungen,
+              (SELECT MIN(t.faellig_am) FROM termine t JOIN positionen p ON p.id = t.position_id
+                WHERE p.anlage_id = a.id AND t.status = 'offen') AS naechste_frist
+       FROM anlagen a WHERE a.objekt_id = ? ORDER BY a.bezeichnung`,
+    )
+    .all(objektId);
+
+export const getAnlageById = (id) => db.prepare(`SELECT * FROM anlagen WHERE id = ?`).get(id);
+
+// Anlagen ohne Leistung entfernen (z. B. nachdem die letzte Position gelöscht wurde)
+export const deleteLeereAnlagen = (objektId) =>
+  db
+    .prepare(`DELETE FROM anlagen WHERE objekt_id = ? AND NOT EXISTS (SELECT 1 FROM positionen p WHERE p.anlage_id = anlagen.id)`)
+    .run(objektId).changes;
 
 // ---------------------------------------------------------------------------
 // Nachunternehmer
@@ -123,19 +226,23 @@ export const getLvDokumenteByObjekt = (objektId) =>
 export const insertPosition = (p) =>
   db
     .prepare(
-      `INSERT INTO positionen (objekt_id, lv_dokument_id, pos_nr, anlage, gewerk, leistung, norm, zyklus_monate,
-                               preis, verantwortung, kostenstelle, nachunternehmer_id, stichworte)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO positionen (objekt_id, anlage_id, lv_dokument_id, pos_nr, art, gewerk, leistung, norm, zyklus_monate,
+                               vorwarnung_tage, letzte_durchfuehrung_am, preis, verantwortung, kostenstelle,
+                               nachunternehmer_id, stichworte)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       p.objektId,
+      p.anlageId,
       p.lvDokumentId ?? null,
       p.posNr ?? null,
-      p.anlage,
+      p.art ?? "wartung",
       p.gewerk ?? null,
       p.leistung ?? null,
       p.norm ?? null,
       p.zyklusMonate,
+      p.vorwarnungTage ?? null,
+      p.letzteDurchfuehrungAm ?? null,
       p.preis ?? null,
       p.verantwortung ?? "intern",
       p.kostenstelle ?? null,
@@ -143,16 +250,25 @@ export const insertPosition = (p) =>
       p.stichworte ?? null,
     ).lastInsertRowid;
 
+// `anlage` bleibt als Feld erhalten (Bezeichnung der Anlage), damit bestehende Ansichten weiter funktionieren
 export const getPositionenByObjekt = (objektId) =>
   db
     .prepare(
-      `SELECT p.*, n.firma AS nachunternehmer_firma
-       FROM positionen p LEFT JOIN nachunternehmer n ON n.id = p.nachunternehmer_id
+      `SELECT p.*, a.bezeichnung AS anlage, a.slug AS anlage_slug, a.equipment_nr, n.firma AS nachunternehmer_firma
+       FROM positionen p
+       JOIN anlagen a ON a.id = p.anlage_id
+       LEFT JOIN nachunternehmer n ON n.id = p.nachunternehmer_id
        WHERE p.objekt_id = ? ORDER BY p.pos_nr, p.id`,
     )
     .all(objektId);
 
-export const getPositionById = (id) => db.prepare(`SELECT * FROM positionen WHERE id = ?`).get(id);
+export const getPositionById = (id) =>
+  db
+    .prepare(`SELECT p.*, o.plan_start FROM positionen p JOIN objekte o ON o.id = p.objekt_id WHERE p.id = ?`)
+    .get(id);
+
+export const setLetzteDurchfuehrung = (positionId, datum) =>
+  db.prepare(`UPDATE positionen SET letzte_durchfuehrung_am = ? WHERE id = ?`).run(datum, positionId).changes;
 
 // Nur die Disposition (intern/extern) ist im Prototyp editierbar
 export const updatePositionDisposition = (id, { verantwortung, kostenstelle, nachunternehmerId }) =>
@@ -169,14 +285,16 @@ export const deletePosition = (id) => db.prepare(`DELETE FROM positionen WHERE i
 export const insertTermin = (positionId, faelligAm) =>
   db.prepare(`INSERT INTO termine (position_id, faellig_am) VALUES (?, ?)`).run(positionId, faelligAm).lastInsertRowid;
 
-// Alle Termine inkl. Positions- und Objektdaten (Basis für Ampel, Dashboard, Matching)
+// Alle Termine inkl. Positions-, Anlagen- und Objektdaten (Basis für Ampel, Vorschau, Dashboard, Matching)
 const TERMIN_SELECT = `
   SELECT t.id, t.position_id, t.faellig_am, t.status, t.protokoll_id, t.nachgewiesen_am,
-         p.objekt_id, p.pos_nr, p.anlage, p.gewerk, p.leistung, p.norm, p.zyklus_monate,
-         p.verantwortung, p.kostenstelle, p.stichworte,
+         p.objekt_id, p.anlage_id, p.pos_nr, p.art, p.gewerk, p.leistung, p.norm, p.zyklus_monate,
+         p.vorwarnung_tage, p.letzte_durchfuehrung_am, p.verantwortung, p.kostenstelle, p.nachunternehmer_id, p.stichworte,
+         a.bezeichnung AS anlage, a.slug AS anlage_slug, a.equipment_nr,
          n.firma AS nachunternehmer_firma, o.name AS objekt_name
   FROM termine t
   JOIN positionen p ON p.id = t.position_id
+  JOIN anlagen a ON a.id = p.anlage_id
   JOIN objekte o ON o.id = p.objekt_id
   LEFT JOIN nachunternehmer n ON n.id = p.nachunternehmer_id`;
 
@@ -189,6 +307,15 @@ export const getOffeneTermineByObjekt = (objektId) =>
   db.prepare(`${TERMIN_SELECT} WHERE p.objekt_id = ? AND t.status = 'offen' ORDER BY t.faellig_am`).all(objektId);
 
 export const getTerminById = (id) => db.prepare(`${TERMIN_SELECT} WHERE t.id = ?`).get(id);
+
+export const getTermineByPosition = (positionId) =>
+  db.prepare(`${TERMIN_SELECT} WHERE t.position_id = ? ORDER BY t.faellig_am`).all(positionId);
+
+// Für den rollierenden Folgetermin: Frist eines offenen Termins verschieben bzw. überzählige Termine entfernen
+export const updateTerminFrist = (id, faelligAm) =>
+  db.prepare(`UPDATE termine SET faellig_am = ? WHERE id = ? AND status = 'offen'`).run(faelligAm, id).changes;
+
+export const deleteTermin = (id) => db.prepare(`DELETE FROM termine WHERE id = ? AND status = 'offen'`).run(id).changes;
 
 export const setTerminNachgewiesen = (terminId, protokollId, nachgewiesenAm) =>
   db
@@ -207,11 +334,19 @@ export const setTerminOffen = (terminId) =>
 export const insertProtokoll = (p) =>
   db
     .prepare(
-      `INSERT INTO protokolle (objekt_id, dateiname, pfad, mimetype, text, quelle, absender)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO protokolle (objekt_id, nummer, dateiname, pfad, mimetype, text, quelle, absender)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(p.objektId, p.dateiname, p.pfad, p.mimetype ?? null, p.text ?? null, p.quelle, p.absender ?? null)
-    .lastInsertRowid;
+    .run(
+      p.objektId,
+      naechsteNummer("protokolle", "PR", aktuellesJahr()),
+      p.dateiname,
+      p.pfad,
+      p.mimetype ?? null,
+      p.text ?? null,
+      p.quelle,
+      p.absender ?? null,
+    ).lastInsertRowid;
 
 export const updateProtokollZuordnung = (id, { terminId, konfidenz, zuordnung, vorschlaege, durchfuehrungAm, methode }) =>
   db
@@ -224,13 +359,14 @@ export const updateProtokollZuordnung = (id, { terminId, konfidenz, zuordnung, v
     .changes;
 
 const PROTOKOLL_SELECT = `
-  SELECT pr.id, pr.objekt_id, pr.dateiname, pr.mimetype, pr.quelle, pr.absender, pr.eingegangen_am,
+  SELECT pr.id, pr.nummer, pr.objekt_id, pr.dateiname, pr.mimetype, pr.quelle, pr.absender, pr.eingegangen_am,
          pr.durchfuehrung_am, pr.termin_id, pr.konfidenz, pr.zuordnung, pr.vorschlaege, pr.methode,
-         o.name AS objekt_name, t.faellig_am, p.pos_nr, p.anlage
+         o.name AS objekt_name, t.faellig_am, p.pos_nr, p.art, a.bezeichnung AS anlage, a.id AS anlage_id
   FROM protokolle pr
   JOIN objekte o ON o.id = pr.objekt_id
   LEFT JOIN termine t ON t.id = pr.termin_id
-  LEFT JOIN positionen p ON p.id = t.position_id`;
+  LEFT JOIN positionen p ON p.id = t.position_id
+  LEFT JOIN anlagen a ON a.id = p.anlage_id`;
 
 export const getProtokolle = ({ objektId, zuordnung } = {}) => {
   const where = [];
@@ -271,10 +407,15 @@ export const getZuordnungsStatistik = () =>
 // Mängel
 // ---------------------------------------------------------------------------
 
+// Die Anlage ergibt sich aus der Position; ohne Position (Prüffall) bleibt sie leer
 export const insertMangel = (protokollId, positionId, beschreibung) =>
   db
-    .prepare(`INSERT INTO maengel (protokoll_id, position_id, beschreibung) VALUES (?, ?, ?)`)
-    .run(protokollId, positionId ?? null, beschreibung).lastInsertRowid;
+    .prepare(
+      `INSERT INTO maengel (nummer, protokoll_id, position_id, anlage_id, beschreibung)
+       VALUES (?, ?, ?, (SELECT anlage_id FROM positionen WHERE id = ?), ?)`,
+    )
+    .run(naechsteNummer("maengel", "M", aktuellesJahr()), protokollId, positionId ?? null, positionId ?? null, beschreibung)
+    .lastInsertRowid;
 
 export const getMaengel = ({ objektId, status } = {}) => {
   const where = [];
@@ -289,12 +430,13 @@ export const getMaengel = ({ objektId, status } = {}) => {
   }
   return db
     .prepare(
-      `SELECT m.id, m.beschreibung, m.status, m.erstellt_am, m.protokoll_id, m.position_id,
-              pr.dateiname AS protokoll_datei, pr.objekt_id, o.name AS objekt_name, p.pos_nr, p.anlage
+      `SELECT m.id, m.nummer, m.beschreibung, m.status, m.erstellt_am, m.protokoll_id, m.position_id, m.anlage_id,
+              pr.dateiname AS protokoll_datei, pr.objekt_id, o.name AS objekt_name, p.pos_nr, a.bezeichnung AS anlage
        FROM maengel m
        JOIN protokolle pr ON pr.id = m.protokoll_id
        JOIN objekte o ON o.id = pr.objekt_id
        LEFT JOIN positionen p ON p.id = m.position_id
+       LEFT JOIN anlagen a ON a.id = m.anlage_id
        ${where.length ? "WHERE " + where.join(" AND ") : ""}
        ORDER BY m.status = 'offen' DESC, m.erstellt_am DESC, m.id DESC`,
     )
@@ -305,6 +447,10 @@ export const updateMangelStatus = (id, status) =>
   db.prepare(`UPDATE maengel SET status = ? WHERE id = ?`).run(status, id).changes;
 
 export const updateMangelPosition = (protokollId, positionId) =>
-  db.prepare(`UPDATE maengel SET position_id = ? WHERE protokoll_id = ?`).run(positionId, protokollId).changes;
+  db
+    .prepare(
+      `UPDATE maengel SET position_id = ?, anlage_id = (SELECT anlage_id FROM positionen WHERE id = ?) WHERE protokoll_id = ?`,
+    )
+    .run(positionId, positionId, protokollId).changes;
 
 export default db;

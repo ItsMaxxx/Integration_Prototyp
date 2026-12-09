@@ -6,6 +6,7 @@ import { extrahiereText } from "../controller/lib/textExtract.js";
 import { analysiereText, ordneZu, findeMaengel, AUTO_SCHWELLE } from "../controller/lib/matcher.js";
 import * as claude from "../controller/lib/claude.js";
 import { heuteIso } from "../controller/lib/plan.js";
+import { planeFolgetermine } from "./planModel.js";
 
 // Nachweis-Engine: Protokoll speichern → lesen → zuordnen → ggf. Termin auf "nachgewiesen" setzen
 export async function verarbeite({ objektId, datei, quelle, absender }) {
@@ -53,10 +54,11 @@ export async function verarbeite({ objektId, datei, quelle, absender }) {
         durchfuehrungAm: ergebnis.durchfuehrungAm,
         methode: ergebnis.methode,
       });
+      const positionId = ergebnis.terminId ? db.getTerminById(ergebnis.terminId)?.position_id : null;
       if (ergebnis.zuordnung === "auto") {
         db.setTerminNachgewiesen(ergebnis.terminId, protokollId, ergebnis.durchfuehrungAm || heuteIso());
+        planeFolgetermine(positionId);
       }
-      const positionId = ergebnis.terminId ? db.getTerminById(ergebnis.terminId)?.position_id : null;
       for (const mangel of ergebnis.maengel) db.insertMangel(protokollId, positionId, mangel);
     });
 
@@ -95,7 +97,10 @@ export function bestaetige(protokollId, terminId) {
       // Falls vorher einem anderen Termin zugeordnet: dort den Nachweis zurücknehmen
       if (protokoll.termin_id && protokoll.termin_id !== terminId) {
         const alt = db.getTerminById(protokoll.termin_id);
-        if (alt && alt.protokoll_id === protokollId) db.setTerminOffen(alt.id);
+        if (alt && alt.protokoll_id === protokollId) {
+          db.setTerminOffen(alt.id);
+          if (alt.position_id !== termin.position_id) planeFolgetermine(alt.position_id, { neuPlanen: false });
+        }
       }
       db.updateProtokollZuordnung(protokollId, {
         terminId,
@@ -104,6 +109,7 @@ export function bestaetige(protokollId, terminId) {
         vorschlaege: protokoll.vorschlaege,
       });
       db.setTerminNachgewiesen(terminId, protokollId, protokoll.durchfuehrung_am || heuteIso());
+      planeFolgetermine(termin.position_id);
       db.updateMangelPosition(protokollId, termin.position_id);
     });
     return { success: true, message: "Zuordnung bestätigt – Termin ist nachgewiesen." };
@@ -121,7 +127,10 @@ export function aufheben(protokollId) {
     db.transaction(() => {
       if (protokoll.termin_id) {
         const termin = db.getTerminById(protokoll.termin_id);
-        if (termin && termin.protokoll_id === protokollId) db.setTerminOffen(termin.id);
+        if (termin && termin.protokoll_id === protokollId) {
+          db.setTerminOffen(termin.id);
+          planeFolgetermine(termin.position_id, { neuPlanen: false });
+        }
       }
       db.updateProtokollZuordnung(protokollId, {
         terminId: null,

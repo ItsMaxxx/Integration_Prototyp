@@ -5,7 +5,8 @@ import { styleText } from "node:util";
 import * as db from "./database.js";
 import { erzeugeTermine } from "./planModel.js";
 import { extrahiereText, leseTabelle } from "../controller/lib/textExtract.js";
-import { parseTabelle, parseText, vervollstaendige } from "../controller/lib/lvParser.js";
+import { parseTabelle, parseText, vervollstaendige, gruppiereAnlagen } from "../controller/lib/lvParser.js";
+import { ordneAnlagenZu } from "./anlageModel.js";
 import * as claude from "../controller/lib/claude.js";
 
 // Schritt 1: LV einlesen und Positionen vorschlagen (noch nichts übernehmen)
@@ -57,7 +58,8 @@ export async function analysiere(objektId, datei) {
       methode,
     });
     console.log(styleText("blue", `LV ${datei.originalname}: ${positionen.length} Positionen erkannt (${methode}).`));
-    return { success: true, lvDokumentId, methode, positionen };
+    // Vorschlag, welche Positionen eine Anlage bilden (Index in `positionen`); die Vorschau kann ihn anzeigen
+    return { success: true, lvDokumentId, methode, positionen, anlagen: gruppiereAnlagen(positionen) };
   } catch (err) {
     console.error(styleText("red", "Fehler in lvModel.analysiere: " + err.message));
     return { success: false, message: "Das LV konnte nicht gelesen werden: " + err.message };
@@ -74,26 +76,50 @@ export function uebernehmen(objektId, lvDokumentId, positionen) {
     }
 
     let versatz = db.getPositionenByObjekt(objektId).length;
+    const anlagenVorher = db.getAnlagenByObjekt(objektId).length;
     let anzahlPositionen = 0;
     let anzahlTermine = 0;
     db.transaction(() => {
-      for (const roh of positionen) {
-        const p = vervollstaendige(roh);
-        if (!p.anlage) continue;
+      const vollstaendig = positionen
+        .map((roh) => ({ roh, p: vervollstaendige(roh) }))
+        .filter(({ p }) => p.anlage || p.anlageId);
+      // Positionen mit gleichem Anlagennamen werden eine Anlage (z. B. Aufzug: Wartung + Hauptprüfung)
+      const anlageIds = ordneAnlagenZu(objektId, vollstaendig.map(({ p }) => p));
+      vollstaendig.forEach(({ roh, p }, i) => {
         const positionId = db.insertPosition({
           ...p,
           objektId,
+          anlageId: anlageIds[i],
           lvDokumentId: lvDokumentId || null,
+          letzteDurchfuehrungAm: gueltigesDatum(roh.letzteDurchfuehrungAm),
           kostenstelle: roh.kostenstelle || null,
           nachunternehmerId: roh.nachunternehmerId || null,
         });
         anzahlPositionen++;
-        anzahlTermine += erzeugeTermine(positionId, objekt.plan_start, p.zyklusMonate, versatz++).length;
-      }
+        anzahlTermine += erzeugeTermine(
+          positionId,
+          objekt.plan_start,
+          p.zyklusMonate,
+          versatz++,
+          gueltigesDatum(roh.letzteDurchfuehrungAm),
+        ).length;
+      });
     });
-    return { success: true, message: `${anzahlPositionen} Positionen und ${anzahlTermine} Termine angelegt.` };
+    const neueAnlagen = db.getAnlagenByObjekt(objektId).length - anlagenVorher;
+    return {
+      success: true,
+      message:
+        `${anzahl(anzahlPositionen, "Leistung", "Leistungen")}, ${anzahl(neueAnlagen, "neue Anlage", "neue Anlagen")} ` +
+        `und ${anzahl(anzahlTermine, "Termin", "Termine")} angelegt.`,
+    };
   } catch (err) {
     console.error(styleText("red", "Fehler in lvModel.uebernehmen: " + err.message));
     return { success: false, message: "Positionen konnten nicht übernommen werden." };
   }
+}
+
+const anzahl = (n, eins, mehrere) => `${n} ${n === 1 ? eins : mehrere}`;
+
+function gueltigesDatum(wert) {
+  return typeof wert === "string" && /^\d{4}-\d{2}-\d{2}$/.test(wert) ? wert : null;
 }

@@ -10,9 +10,9 @@ Der Prototyp setzt die Roadmap-Stufe **„Now“** aus dem Strategiedokument um:
 | Baustein | Umsetzung im Prototyp |
 |---|---|
 | 1 · LV-Ingestion | LV als **XLSX, CSV oder PDF** hochladen → Positionen (Pos., Anlage, Leistung, Norm, Zyklus, Preis, intern/extern) werden extrahiert → Vorschau prüfen/korrigieren → übernehmen |
-| 2 · Wartungsplan & Disposition | Jahresplan wird aus dem Zyklus erzeugt; je Position intern (Kostenstelle) oder extern (Nachunternehmer) |
+| 2 · Wartungsplan & Disposition | Positionen mit gleichem Anlagennamen werden zu einer **Anlage** gebündelt (z. B. Aufzug: Wartung + Hauptprüfung); Termine für 24 Monate aus dem Zyklus, SV-Prüfungen rollierend ab dem tatsächlichen Prüfdatum; je Position intern (Kostenstelle) oder extern (Nachunternehmer) |
 | 3 · Nachweis-Engine | Protokolle per Upload (intern) oder **Nachunternehmer-Portal ohne Login** → Text lesen → automatisch der richtigen Wartungsposition zuordnen → Status „nachgewiesen“. Mängel werden als Folgeaufgaben extrahiert. Unsichere Fälle landen in der **Prüf-Warteschlange** (Human-in-the-Loop) |
-| 4 · Eskalation & Ampel | Ampel je Termin (grün = nachgewiesen, gelb = Frist ≤ 4 Wochen, rot = überfällig), Compliance-Score je Objekt, Eskalationsliste, **Northstar**: automatisch zugeordnete Nachweise pro Woche |
+| 4 · Eskalation & Ampel | Ampel je Termin (grün = nachgewiesen, gelb = **jetzt beauftragen**: Vorwarnzeit läuft, noch nicht vergeben, rot = überfällig), Vorwarnzeit standardmäßig 9 Monate, Nachweisquote je Objekt, Eskalationsliste, Vorschau der nächsten 3/6/9/12 Monate, **Northstar**: automatisch zugeordnete Nachweise pro Woche |
 
 Bewusst **nicht** enthalten: Beschaffungsstrecke, Auftraggeber-Lesezugang, ERP-/CAFM-Schnittstellen, Mail-Inbox (IMAP).
 
@@ -51,6 +51,10 @@ bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
 
 Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`
 
+> **Update auf v2 (Schema v2):** Eine Datenbank aus v1 wird beim Start mit einer Meldung abgelehnt, weil es keine
+> Migrationen gibt. Einmal zurücksetzen (`docker compose down -v`, lokal den Ordner `backend/data` löschen), danach
+> legt der Start Demo-Benutzer und Demo-Daten neu an.
+
 ## Demo-Ablauf (ca. 5 Minuten)
 
 Die Beispieldateien liegen in `BeispielProtokolle/`. Neu erzeugen mit `npm run samples`. Die Protokolldaten passen sich dabei
@@ -60,9 +64,10 @@ dem heutigen Datum an.
 2. **Protokoll-Eingang** → Objekt „Bürohaus Mainzer Landstraße“ → alle vier `BeispielProtokolle/protokoll-*` hochladen:
    - `protokoll-aufzug.pdf` → **automatisch** Pos. 1.1 zugeordnet, die Ampel springt auf grün (*Aha-Moment*)
    - `protokoll-bma-maengel.pdf` → automatisch Pos. 2.1 zugeordnet **und 2 Mängel** als Folgeaufgaben angelegt
-   - `protokoll-rlt-mehrdeutig.txt` → passt auf RLT Nord **und** Süd → **Prüf-Warteschlange**, per Klick bestätigen
+   - `protokoll-rlt-mehrdeutig.txt` → passt auf RLT Nord **und** Süd → **Prüf-Warteschlange** mit Begründung je Vorschlag, per Klick bestätigen
+   - `protokoll-rlt-equipment.txt` → nennt die Equipment-Nr. der RLT Nord → **automatisch** zugeordnet, ohne Positionsnummer
    - `protokoll-unbekannt.txt` → keine passende Pflicht → Prüf-Warteschlange ohne Vorschlag
-3. **Objekt anlegen** → `samples/lv-beispiel.xlsx` (oder `.csv`/`.pdf`) einlesen → Vorschau → übernehmen → Jahresplan (die nächsten 12 Monate) wird automatisch erstellt.
+3. **Objekt anlegen** → `samples/lv-beispiel.xlsx` (oder `.csv`/`.pdf`) einlesen → Vorschau → übernehmen → Anlagen und Termine (die nächsten 24 Monate) werden automatisch erstellt.
 4. Im Objekt: **Positionen & Disposition** intern/extern umstellen, Nachunternehmer zuweisen.
 5. **Nachunternehmer-Portal**: im Objekt „Öffnen ↗“ → ein Protokoll ohne Login hochladen (z. B. im Inkognito-Fenster). Geplant ist auch eine Schnittstelle, sodass man die Protokolle hier automatisch hochladen kann.
 
@@ -75,17 +80,24 @@ Je offenem Termin des Objekts wird ein Score von 0 bis 1 berechnet (`backend/con
 
 | Merkmal | Gewicht |
 |---|---|
+| Equipment-Nr. der Anlage im Protokoll („AZ-0417“, auch „AZ 0417“) | +0,60 |
 | Positionsnummer im Protokoll („Pos. 2.1“, „LV-Pos. 1.1“) | +0,55 |
 | Anlagen-Begriffsgruppe (Synonyme in `fachbegriffe.js`) | bis +0,30 |
 | Ortszusatz passt / widerspricht (Nord/Süd, Haus A …) | +0,10 / −0,15 |
+| Art passt / widerspricht (Wartung oder SV-Prüfung, `ART_SIGNALE` in `fachbegriffe.js`) | +0,10 / −0,30 |
 | Norm im Protokoll | +0,10 |
 | Durchführungsdatum nahe an der Frist | bis +0,15 |
 
 **Automatisch** zugeordnet wird ab einem Score von **0,8** und mindestens 0,15 Abstand zur nächstbesten Position.
-Alles andere geht in die Prüf-Warteschlange. Das entspricht der „Konfidenzschwelle als Produktfeature“ aus der
-Risikoanalyse (Feasibility).
+Alles andere geht in die Prüf-Warteschlange; jeder Vorschlag bringt seine Gründe mit (z. B. „Equipment-Nr. RLT-N-01
+steht im Bericht (+0,6)“). Das entspricht der „Konfidenzschwelle als Produktfeature“ aus der Risikoanalyse (Feasibility).
 
-**Compliance-Score** (vorerst) = nachgewiesene Termine ÷ (bis heute fällige + bereits nachgewiesene Termine).
+**Nachweisquote** = nachgewiesene Termine ÷ (bis heute fällige + bereits nachgewiesene Termine).
+
+**Vorwarnzeit:** zuerst die der Anlage bzw. Leistung, sonst die persönliche Einstellung, sonst 9 Monate. Bei kürzerem
+Turnus beginnt die Warnung mit der letzten planmäßigen Durchführung. Vergebene Leistungen werden nie gelb.
+
+Tests (ohne Datenbank, ohne KI-Schlüssel): `npm test`
 
 ---
 
@@ -108,9 +120,10 @@ Integration Prototyp/
 │   │   ├── app.js               Einstieg, Router, Seed beim ersten Start
 │   │   ├── routes/              auth, dashboard, objekte, lv, positionen, protokolle, nachunternehmer, portal
 │   │   ├── middleware/          session, authMiddleware (requireAuth)
-│   │   └── lib/                 lvParser, matcher, fachbegriffe, plan (Ampel/Score), claude, textExtract, upload
+│   │   └── lib/                 lvParser, matcher, fachbegriffe, plan (Ampel/Vorschau/Quote), slug, claude, textExtract, upload
 │   ├── model/                   schema.sql, database.js (Queries), *Model.js (Geschäftslogik)
-│   └── scripts/                 seed.js, demo-daten.js, make-samples.js
+│   ├── scripts/                 seed.js, demo-daten.js, make-samples.js
+│   └── test/                    node --test: Fristenlogik, Matcher, Anlagen-Gruppierung
 └── frontend/
     ├── nginx.conf   Dockerfile
     └── src/  App.jsx  api.js  components/  pages/
@@ -132,7 +145,8 @@ Integration Prototyp/
 |---|---|---|
 | POST | `/api/login` · `/api/logout` | Session |
 | GET | `/api/dashboard` | Objekte + Score, Eskalationen, Northstar |
-| GET/POST | `/api/objekte` · `/api/objekte/:id` | Objekte, Detail mit Positionen + Jahresplan |
+| GET/POST | `/api/objekte` · `/api/objekte/:id` | Objekte, Detail mit Anlagen, Positionen + Terminen |
+| GET | `/api/vorschau?monate=6&objektId=1` | Anstehende Wartungen und SV-Prüfungen je Monat (3, 6, 9, 12 Monate) |
 | POST | `/api/objekte/:id/lv` | LV hochladen → Vorschlag |
 | POST | `/api/objekte/:id/lv/:lvId/uebernehmen` | Positionen speichern + Termine erzeugen |
 | PATCH | `/api/positionen/:id` | Disposition intern/extern |
@@ -144,7 +158,8 @@ Integration Prototyp/
 
 ## Bekannte Grenzen des Prototyps
 
-- Ein Benutzer und eine Rolle; Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
-- Der Jahresplan umfasst 12 Monate ab Planstart; Zyklen über 12 Monate erzeugen einen Termin im Planjahr.
+- Ein Benutzer; die Rollen und Ebenen (Niederlassung › Bereich › Objekt) stehen im Datenmodell, Zugriffsregeln und Cockpits folgen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
+- Termine reichen 24 Monate ab Planstart; liegt die nächste Frist dahinter (z. B. SV-Prüfung alle 36 Monate), wird sie trotzdem angelegt.
+- Die persönliche Vorwarnzeit wird schon berücksichtigt, ist aber noch nicht in der Oberfläche einstellbar.
 - Kein HTTPS. Für den Betrieb hinter einem Reverse-Proxy `cookie.secure` in `middleware/session.js` aktivieren.
 

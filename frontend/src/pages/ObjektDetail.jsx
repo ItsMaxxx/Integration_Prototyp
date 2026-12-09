@@ -68,9 +68,9 @@ export default function ObjektDetail() {
       </InfoBox>
 
       <div className="raster raster--4 objekt__kennzahlen">
-        <Kennzahl titel="Compliance-Score" wert={k.score} einheit="%" farbe={k.score >= 95 ? 'gruen' : k.score >= 80 ? 'gelb' : 'rot'} hinweis={`${k.gruen} von ${k.gruen + k.rot} fälligen Terminen nachgewiesen`} info="Anteil der bis heute fälligen Wartungen dieses Objekts, für die ein Protokoll vorliegt. Grün ab 95 %, gelb ab 80 %." />
+        <Kennzahl titel="Compliance-Score" wert={k.nachweisquote} einheit="%" farbe={k.nachweisquote >= 95 ? 'gruen' : k.nachweisquote >= 80 ? 'gelb' : 'rot'} hinweis={`${k.gruen} von ${k.gruen + k.rot} fälligen Terminen nachgewiesen`} info="Anteil der bis heute fälligen Wartungen dieses Objekts, für die ein Protokoll vorliegt. Grün ab 95 %, gelb ab 80 %." />
         <Kennzahl titel="Überfällig" wert={k.rot} farbe={k.rot ? 'rot' : 'gruen'} hinweis="Nachweis fehlt" info="Frist abgelaufen, aber kein Protokoll zugeordnet – Pönale-Risiko." />
-        <Kennzahl titel="Frist in ≤ 4 Wochen" wert={k.gelb} farbe={k.gelb ? 'gelb' : undefined} hinweis={`${k.grau} weitere geplant`} info="Offene Termine, deren Frist in den nächsten 28 Tagen endet." />
+        <Kennzahl titel="Jetzt beauftragen" wert={k.gelb} farbe={k.gelb ? 'gelb' : undefined} hinweis={`${k.grau} weitere geplant`} info="Offene Termine, deren Vorwarnzeit begonnen hat (Standard 9 Monate vor der Frist) und die noch nicht vergeben sind." />
         <div className="karte">
           <div className="kennzahl__titel">
             Nachunternehmer-Portal

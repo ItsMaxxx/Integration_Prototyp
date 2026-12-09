@@ -18,7 +18,7 @@ export default function Dashboard() {
 
   const rot = daten.eskalationen.filter((e) => e.ampel === 'rot').length
   const gelb = daten.eskalationen.filter((e) => e.ampel === 'gelb').length
-  const scores = daten.objekte.map((o) => o.kennzahlen.score)
+  const scores = daten.objekte.map((o) => o.kennzahlen.nachweisquote)
   const portfolioScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 100
 
   return (
@@ -39,7 +39,7 @@ export default function Dashboard() {
         <ol>
           <li><strong>Objekt anlegen</strong> (Button rechts oben) und das <strong>Leistungsverzeichnis (LV)</strong> hochladen. Daraus entsteht der Jahresplan.</li>
           <li><strong>Protokolle hochladen</strong> (auf der Objekt-Seite oder im <Link to="/eingang">Protokoll-Eingang</Link>). PROOFM ordnet sie automatisch dem passenden Termin zu.</li>
-          <li><strong>Ampel beobachten:</strong> grün = nachgewiesen, gelb = Frist in ≤ 4 Wochen, rot = überfällig. Unten stehen alle Eskalationen.</li>
+          <li><strong>Ampel beobachten:</strong> grün = nachgewiesen, gelb = jetzt beauftragen, rot = überfällig. Unten stehen alle Eskalationen.</li>
         </ol>
         <p>Zwei Demo-Objekte sind bereits angelegt. Ein Klick auf ein Objekt zeigt Details.</p>
       </InfoBox>
@@ -56,7 +56,7 @@ export default function Dashboard() {
           farbe={portfolioScore >= 95 ? 'gruen' : portfolioScore >= 80 ? 'gelb' : 'rot'}
         />
         <Kennzahl titel="Überfällig" wert={rot} hinweis="Pönale-Risiko – Nachweis fehlt" farbe={rot ? 'rot' : 'gruen'} info="Termine, deren Frist abgelaufen ist, ohne dass ein Protokoll zugeordnet wurde. Hier drohen Vertragsstrafen (Pönalen)." />
-        <Kennzahl titel="Frist in ≤ 4 Wochen" wert={gelb} hinweis="Vorwarnung vor Fristablauf" farbe={gelb ? 'gelb' : undefined} info="Noch offene Termine, deren Frist in den nächsten 28 Tagen endet. Jetzt beauftragen bzw. Protokoll anfordern." />
+        <Kennzahl titel="Jetzt beauftragen" wert={gelb} hinweis="Vorwarnzeit läuft, noch nicht vergeben" farbe={gelb ? 'gelb' : undefined} info="Offene Termine, deren Vorwarnzeit begonnen hat (Standard 9 Monate vor der Frist) und die weder an einen Nachunternehmer noch an eine interne Kostenstelle vergeben sind." />
         <Kennzahl
           titel="Zu prüfen"
           wert={daten.northstar.pruefen}
@@ -77,16 +77,16 @@ export default function Dashboard() {
                   <strong>{o.name}</strong>
                 </div>
                 <div className="leise">{o.auftraggeber || o.adresse || '–'}</div>
-                <div className="scorebalken" title={`Compliance-Score ${o.kennzahlen.score} %`}>
+                <div className="scorebalken" title={`Compliance-Score ${o.kennzahlen.nachweisquote} %`}>
                   <div
-                    className={`scorebalken__fuellung scorebalken__fuellung--${o.kennzahlen.score >= 95 ? 'gruen' : o.kennzahlen.score >= 80 ? 'gelb' : 'rot'}`}
-                    style={{ width: `${o.kennzahlen.score}%` }}
+                    className={`scorebalken__fuellung scorebalken__fuellung--${o.kennzahlen.nachweisquote >= 95 ? 'gruen' : o.kennzahlen.nachweisquote >= 80 ? 'gelb' : 'rot'}`}
+                    style={{ width: `${o.kennzahlen.nachweisquote}%` }}
                   />
                 </div>
                 <div className="objektkarte__zahlen">
-                  <span>{o.kennzahlen.score} %</span>
+                  <span>{o.kennzahlen.nachweisquote} %</span>
                   <span className="leise">
-                    {o.kennzahlen.rot} überfällig · {o.kennzahlen.gelb} bald fällig · {o.kennzahlen.gesamt} Termine
+                    {o.kennzahlen.rot} überfällig · {o.kennzahlen.gelb} jetzt beauftragen · {o.kennzahlen.gesamt} Termine
                   </span>
                 </div>
               </Link>
@@ -111,7 +111,7 @@ export default function Dashboard() {
 
       <section className="karte dashboard__eskalation">
         <h2>Eskalationen</h2>
-        <p className="leise">Alle überfälligen Termine und alle mit Frist in den nächsten 4 Wochen – sortiert nach Dringlichkeit (am längsten überfällig zuerst).</p>
+        <p className="leise">Alle überfälligen Termine und alle, die jetzt beauftragt werden müssen – sortiert nach Dringlichkeit (am längsten überfällig zuerst).</p>
         {daten.eskalationen.length === 0 ? (
           <div className="leer">Keine offenen Fristen in den nächsten vier Wochen. 🎉</div>
         ) : (

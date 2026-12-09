@@ -2,7 +2,7 @@ import './Ampel.css'
 
 const LABEL = {
   gruen: 'nachgewiesen',
-  gelb: 'Frist naht',
+  gelb: 'jetzt beauftragen',
   rot: 'überfällig',
   grau: 'geplant',
 }

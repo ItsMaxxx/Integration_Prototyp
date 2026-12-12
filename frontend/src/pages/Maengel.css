@@ -1,0 +1,32 @@
+.maengel { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.maengel__liste { flex: 1 1 280px; max-width: 400px; display: flex; flex-direction: column; gap: 0.5rem; }
+.mangel-eintrag {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--karte-rand);
+  border-radius: 10px;
+  background: var(--karte);
+  color: var(--text);
+}
+.mangel-eintrag:hover { text-decoration: none; border-color: rgba(255, 255, 255, 0.25); }
+.mangel-eintrag--aktiv { border-color: var(--blau); background: rgba(74, 163, 223, 0.1); }
+
+.mangel { flex: 2 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 1rem; }
+.mangel h2 { margin: 0.2rem 0 0; }
+.mangel .meldung { margin: 0; }
+
+.mangel__kette { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem 0.35rem; }
+.mangel__kette li { border-top: 6px solid #1c3447; border-radius: 3px 3px 0 0; padding-top: 0.35rem; font-size: 0.74rem; overflow-wrap: anywhere; color: var(--text-leise); }
+.mangel__kette .mangel__stufe--fertig { border-top-color: var(--gruen); color: #9ee8c4; }
+.mangel__kette .mangel__stufe--aktuell { border-top-color: var(--blau); color: var(--text); font-weight: 700; }
+
+.mangel__felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; }
+.mangel__verlauf { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; }
+
+@media (max-width: 760px) {
+  .maengel__liste { max-width: none; }
+  .mangel { flex-basis: 100%; }
+  .mangel__kette { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+}

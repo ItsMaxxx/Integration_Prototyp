@@ -2,6 +2,7 @@
 
 import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
+import { requireZugriff } from "../middleware/zugriff.js";
 import * as db from "../../model/database.js";
 import { mitAmpel } from "../lib/plan.js";
 import { erzeugeStichworte } from "../lib/fachbegriffe.js";
@@ -12,9 +13,8 @@ const router = express.Router();
 const TEXTFELDER = ["bezeichnung", "gewerk", "standort", "equipment_nr", "hersteller", "pruforganisation", "ansprechpartner"];
 
 // API-Endpunkt: eine Anlage mit Stammdaten, Leistungen (inkl. Termine), Nachweisen und Mängeln
-router.get("/api/anlagen/:id", requireAuth, (req, res) => {
+router.get("/api/anlagen/:id", requireAuth, requireZugriff("anlage"), (req, res) => {
   const anlage = db.getAnlageById(Number(req.params.id));
-  if (!anlage) return res.status(404).json({ success: false, message: "Anlage nicht gefunden." });
   const termine = mitAmpel(db.getTermineByObjekt(anlage.objekt_id).filter((t) => t.anlage_id === anlage.id), undefined, vorwarnungFuer(req));
   const leistungen = db
     .getPositionenByObjekt(anlage.objekt_id)
@@ -29,9 +29,8 @@ router.get("/api/anlagen/:id", requireAuth, (req, res) => {
 });
 
 // API-Endpunkt: Stammdaten pflegen (Equipment-Nr. hilft der Zuordnung)
-router.patch("/api/anlagen/:id", requireAuth, (req, res) => {
+router.patch("/api/anlagen/:id", requireAuth, requireZugriff("anlage"), (req, res) => {
   const anlage = db.getAnlageById(Number(req.params.id));
-  if (!anlage) return res.status(404).json({ success: false, message: "Anlage nicht gefunden." });
   const neu = { ...anlage };
   for (const feld of TEXTFELDER) {
     if (req.body?.[feld] !== undefined) neu[feld] = String(req.body[feld] ?? "").trim() || null;
@@ -50,7 +49,7 @@ router.patch("/api/anlagen/:id", requireAuth, (req, res) => {
 });
 
 // API-Endpunkt: eigene Vorwarnzeit einer Leistung (null = persönliche Einstellung gilt)
-router.patch("/api/positionen/:id/vorwarnung", requireAuth, (req, res) => {
+router.patch("/api/positionen/:id/vorwarnung", requireAuth, requireZugriff("position"), (req, res) => {
   const monate = req.body?.monate;
   if (monate !== null && (!Number.isInteger(monate) || monate < 1 || monate > 24)) {
     return res.status(400).json({ success: false, message: "Vorwarnzeit bitte in Monaten zwischen 1 und 24 angeben." });

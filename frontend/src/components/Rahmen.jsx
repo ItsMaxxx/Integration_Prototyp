@@ -1,29 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { MODULE, MEINE, baueAdresse, modul as modulDef, parseAdresse } from '../lib/adresse'
+import { MODULE, MEINE, baueAdresse, mitSicht, modul as modulDef, parseAdresse, unterseitenFuer } from '../lib/adresse'
 import Footer from './Footer'
 import { KeinZugriff, NichtGefunden } from '../pages/Fehlerseiten'
 import Uebersicht from '../pages/Uebersicht'
+import Cockpit from '../pages/Cockpit'
 import Termine from '../pages/Termine'
 import Nachweise from '../pages/Nachweise'
 import Maengel from '../pages/Maengel'
 import Anlagen from '../pages/Anlagen'
 import Nachunternehmer from '../pages/Nachunternehmer'
+import Berichte from '../pages/Berichte'
 import Einstellungen from '../pages/Einstellungen'
 import Hilfe from '../pages/Hilfe'
 import './Rahmen.css'
 
-const SEITEN = { uebersicht: Uebersicht, termine: Termine, nachweise: Nachweise, maengel: Maengel, anlagen: Anlagen, nachunternehmer: Nachunternehmer, einstellungen: Einstellungen }
+const SEITEN = { uebersicht: Uebersicht, termine: Termine, nachweise: Nachweise, maengel: Maengel, anlagen: Anlagen, berichte: Berichte, nachunternehmer: Nachunternehmer, einstellungen: Einstellungen }
 
 // Rahmen für alle angemeldeten Seiten: Reiter (Module), Brotkrumen (Ebene), Seitenleiste (Unterseiten).
 // Löst den Ebenen-Teil der Adresse über das Backend auf und zeigt bei 403/404 die passende Fehlerseite.
-export default function Rahmen({ session, onLogout }) {
+export default function Rahmen({ session, onSession }) {
   const { pathname, hash } = useLocation()
   const adresse = useMemo(() => parseAdresse(pathname), [pathname])
   const [aufloesung, setAufloesung] = useState({ schluessel: null })
   const [zaehler, setZaehler] = useState(null)
-  const [objekte, setObjekte] = useState([])
+  const [alleObjekte, setAlleObjekte] = useState(null)
   const [version, setVersion] = useState(0)
 
   const s = adresse.slugs || {}
@@ -44,21 +46,30 @@ export default function Rahmen({ session, onLogout }) {
     return () => { aktuell = false }
   }, [schluessel])
 
-  const objektId = aufloesung.objekt?.id || null
+  const bereit = aufloesung.schluessel === schluessel
+  // Niederlassung oder Bereich, wenn die Adresse auf dieser Ebene liegt
+  const einheit = bereit && ['niederlassung', 'bereich'].includes(adresse.ebene) ? aufloesung[adresse.ebene] : null
+  const sicht = bereit && aufloesung.objekt ? `objektId=${aufloesung.objekt.id}` : einheit ? `einheitId=${einheit.id}` : ''
+  const ansichtId = session.user?.ansichtId
   useEffect(() => {
-    api(`/api/zaehler${objektId ? `?objektId=${objektId}` : ''}`).then((d) => setZaehler(d.zaehler || null))
-  }, [objektId, version, pathname])
+    if (!bereit || aufloesung.status !== 200) return
+    api(mitSicht('/api/zaehler', { sicht })).then((d) => setZaehler(d.zaehler || null))
+  }, [bereit, sicht, version, pathname, ansichtId])
   useEffect(() => {
-    api('/api/objekte').then((d) => setObjekte(d.objekte || []))
-  }, [version])
+    api('/api/objekte').then((d) => setAlleObjekte(d.objekte || []))
+  }, [version, ansichtId])
 
   if (adresse.ebene === 'start') return <Navigate to={session.startseite || `${MEINE}/uebersicht`} replace />
 
-  const bereit = aufloesung.schluessel === schluessel
-  const basis = aufloesung.objekt?.pfad || MEINE
+  // Objekte der Ebene: bei Niederlassung und Bereich nur die darunter
+  const objekte = einheit ? (alleObjekte || []).filter((o) => o.pfad?.startsWith(`${einheit.pfad}/`)) : alleObjekte || []
+  const ohneEbene = ['einstellungen', 'hilfe'].includes(adresse.ebene)
+  const basis = aufloesung.objekt?.pfad || einheit?.pfad || (ohneEbene ? session.heim : MEINE)
   const kontext = {
     ...adresse,
     basis,
+    sicht,
+    einheit,
     objekt: aufloesung.objekt || null,
     anlage: aufloesung.anlage || null,
     objekte,
@@ -69,17 +80,18 @@ export default function Rahmen({ session, onLogout }) {
 
   let inhalt
   if (!adresse.gueltig) inhalt = <NichtGefunden />
-  else if (!bereit) inhalt = <div className="laden">Lade …</div>
+  else if (!bereit || !alleObjekte) inhalt = <div className="laden">Lade …</div>
   else if (aufloesung.status === 404) inhalt = <NichtGefunden />
-  else if (aufloesung.status === 403 || adresse.ebene === 'niederlassung' || adresse.ebene === 'bereich') inhalt = <KeinZugriff />
+  else if (aufloesung.status === 403) inhalt = <KeinZugriff />
   else if (adresse.ebene === 'hilfe') inhalt = <Hilfe />
   else {
-    const Seite = SEITEN[adresse.modul]
+    // Niederlassung und Bereich haben eine eigene Übersicht mit eigenen Kennzahlen
+    const Seite = einheit && adresse.modul === 'uebersicht' ? Cockpit : SEITEN[adresse.modul]
     inhalt = (
       <div className="rahmen__koerper">
         <Seitenleiste kontext={kontext} />
         <div className="rahmen__seite">
-          <Seite kontext={kontext} key={`${schluessel}|${adresse.modul}|${adresse.unterseite}`} />
+          <Seite kontext={kontext} key={`${ansichtId}|${schluessel}|${adresse.modul}|${adresse.unterseite}`} />
         </div>
       </div>
     )
@@ -87,14 +99,16 @@ export default function Rahmen({ session, onLogout }) {
 
   return (
     <>
-      <Kopf kontext={kontext} aufloesung={bereit ? aufloesung : {}} onLogout={onLogout} />
+      <Kopf kontext={kontext} aufloesung={bereit ? aufloesung : {}} onSession={onSession} />
       <main>{inhalt}</main>
       <Footer />
     </>
   )
 }
 
-function Kopf({ kontext, aufloesung, onLogout }) {
+const ROLLE_KURZ = { niederlassungsleitung: 'Niederlassung', bereichsleitung: 'Bereich', objektleitung: 'Objektleitung', admin: 'Alle' }
+
+function Kopf({ kontext, aufloesung, onSession }) {
   const navigate = useNavigate()
   const [kopiert, setKopiert] = useState(false)
   const { session, zaehler } = kontext
@@ -102,8 +116,17 @@ function Kopf({ kontext, aufloesung, onLogout }) {
 
   async function logout() {
     await api('/api/logout', { method: 'POST' })
-    await onLogout()
+    await onSession()
     navigate('/login')
+  }
+
+  // Andere Rolle: die Session kennt danach nur noch deren Objekte, also auf deren Startseite wechseln
+  async function ansichtWechseln(id) {
+    if (id === session.user.ansichtId) return
+    const antwort = await api('/api/ansicht', { method: 'POST', body: { ansichtId: id } })
+    if (!antwort.success) return
+    navigate(antwort.startseite)
+    await onSession()
   }
 
   function kopieren() {
@@ -115,7 +138,7 @@ function Kopf({ kontext, aufloesung, onLogout }) {
   return (
     <header className="kopf">
       <div className="kopf__zeile">
-        <Link to={`${MEINE}/uebersicht`} className="kopf__logo" aria-label="PROOFM, zur Übersicht">
+        <Link to={`${session.heim}/uebersicht`} className="kopf__logo" aria-label="PROOFM, zur Übersicht">
           <span className="kopf__haken">✓</span> PROOFM
         </Link>
         <nav className="kopf__reiter" aria-label="Module">
@@ -132,13 +155,6 @@ function Kopf({ kontext, aufloesung, onLogout }) {
           ))}
         </nav>
         <div className="kopf__rechts">
-          <span
-            className={`chip ${session.kiAktiv ? 'chip--gruen' : ''}`}
-            title={session.kiAktiv ? 'Berichte und LVs werden zusätzlich von der KI Claude gelesen' : 'Zuordnung nur über feste Regeln (kein KI-Schlüssel hinterlegt)'}
-          >
-            {session.kiAktiv ? 'KI aktiv' : 'Regelbasiert'}
-          </span>
-          <span className="kopf__user">{session.user?.name}</span>
           <NavLink to="/einstellungen" className={({ isActive }) => `reiter ${isActive ? 'reiter--aktiv' : ''}`}>⚙ Einstellungen</NavLink>
           <NavLink to="/hilfe" className={({ isActive }) => `reiter ${isActive ? 'reiter--aktiv' : ''}`}>Hilfe</NavLink>
           <button className="btn btn--klein" onClick={logout}>Abmelden</button>
@@ -146,26 +162,58 @@ function Kopf({ kontext, aufloesung, onLogout }) {
       </div>
       <div className="kopf__ebene">
         <Krumen kontext={kontext} aufloesung={aufloesung} />
-        <button className="btn btn--klein" onClick={kopieren} title="Adresse dieser Ansicht inklusive Filter kopieren">
-          {kopiert ? '✓ Kopiert' : 'Link kopieren'}
-        </button>
+        <div className="kopf__rechts">
+          {session.user?.ansichten?.length > 1 && (
+            <div className="segmente kopf__ansicht" role="group" aria-label="Ansicht als">
+              <span className="segmente__titel">Ansicht als</span>
+              {[...session.user.ansichten].reverse().map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={`segment ${a.id === session.user.ansichtId ? 'segment--aktiv' : ''}`}
+                  aria-pressed={a.id === session.user.ansichtId}
+                  title={a.einheitName || undefined}
+                  onClick={() => ansichtWechseln(a.id)}
+                >
+                  {ROLLE_KURZ[a.rolle]}
+                </button>
+              ))}
+            </div>
+          )}
+          <span
+            className={`chip ${session.kiAktiv ? 'chip--gruen' : ''}`}
+            title={session.kiAktiv ? 'Berichte und LVs werden zusätzlich von der KI Claude gelesen' : 'Zuordnung nur über feste Regeln (kein KI-Schlüssel hinterlegt)'}
+          >
+            {session.kiAktiv ? 'KI aktiv' : 'Regelbasiert'}
+          </span>
+          <span className="kopf__user">{session.user?.name}</span>
+          <button className="btn btn--klein" onClick={kopieren} title="Adresse dieser Ansicht inklusive Filter kopieren">
+            {kopiert ? '✓ Kopiert' : 'Link kopieren'}
+          </button>
+        </div>
       </div>
     </header>
   )
 }
 
-// Ebene als Brotkrumen. Ebenen über der eigenen sind sichtbar, aber nicht anklickbar.
+// Ebene als Brotkrumen. Ebenen über der eigenen sind sichtbar, aber nicht anklickbar. Ein Klick bleibt im Modul.
 function Krumen({ kontext, aufloesung }) {
-  const anzahl = kontext.objekte.length
-  const krumen = [{ text: `Meine Objekte (${anzahl})`, to: baueAdresse(MEINE, kontext.modul === 'einstellungen' ? 'uebersicht' : kontext.modul) }]
-  if (aufloesung.objekt) {
-    krumen.push({ text: aufloesung.niederlassung.name, gesperrt: true })
-    krumen.push({ text: aufloesung.bereich.name, gesperrt: true })
-    krumen.push({ text: aufloesung.objekt.name, to: baueAdresse(aufloesung.objekt.pfad, kontext.modul) })
+  const ohneEbene = ['einstellungen', 'hilfe'].includes(kontext.ebene)
+  const istObjektleitung = kontext.session.user?.rolle === 'objektleitung'
+  const modul = ohneEbene ? 'uebersicht' : kontext.modul
+  const krumen = []
+  if (istObjektleitung || kontext.ebene === 'meine') {
+    krumen.push({ text: `${istObjektleitung ? 'Meine Objekte' : 'Alle Objekte'}${kontext.ebene === 'meine' ? ` (${kontext.objekte.length})` : ''}`, to: baueAdresse(MEINE, modul) })
   }
+  for (const ebene of ['niederlassung', 'bereich']) {
+    const e = aufloesung[ebene]
+    if (e) krumen.push({ text: e.name, to: e.zugriff ? baueAdresse(e.pfad, modul) : undefined, gesperrt: !e.zugriff })
+  }
+  if (aufloesung.objekt) krumen.push({ text: aufloesung.objekt.name, to: baueAdresse(aufloesung.objekt.pfad, modul) })
   if (aufloesung.anlage) {
     krumen.push({ text: `${aufloesung.anlage.name}${aufloesung.anlage.equipment_nr ? ` ${aufloesung.anlage.equipment_nr}` : ''}`, to: aufloesung.anlage.pfad })
   }
+  if (ohneEbene && !istObjektleitung) krumen.push({ text: 'Zu meiner Übersicht', to: `${kontext.session.heim}/uebersicht` })
   if (kontext.ebene === 'einstellungen') krumen.push({ text: 'Einstellungen' })
   if (kontext.ebene === 'hilfe') krumen.push({ text: 'Hilfe' })
 
@@ -197,7 +245,10 @@ function Seitenleiste({ kontext }) {
     'termine/ueberfaellig': [z.ueberfaellig, 'rot'],
     'termine/beauftragung-offen': [z.beauftragen, 'gelb'],
     'nachweise/prueffaelle': [z.prueffaelle, 'blau'],
-    'maengel/offen': [z.maengelOffen, 'gelb'],
+    'maengel/offen': [z.maengelOffen, 'leise'],
+    'maengel/freigabe': [z.maengelFreigabe, 'gelb'],
+    'uebersicht/objekte': [z.objekte, 'leise'],
+    'uebersicht/entscheidungen': [z.entscheidungen, 'gelb'],
     'anlagen/liste': [z.anlagen, 'leise'],
   }
   const basis = kontext.ebene === 'einstellungen' ? '' : kontext.basis
@@ -205,7 +256,7 @@ function Seitenleiste({ kontext }) {
   return (
     <nav className="leiste" aria-label="Unterseiten">
       <div className="leiste__titel">{m.titel}</div>
-      {m.unterseiten.map(([id, titel]) => {
+      {unterseitenFuer(m, kontext.ebene).map(([id, titel]) => {
         const [zahl, farbe] = zahlen[`${m.id}/${id}`] || []
         return (
           <Link key={id} to={baueAdresse(basis, m.id, id)} className={`leiste__link ${aktiv === id ? 'leiste__link--aktiv' : ''}`} aria-current={aktiv === id ? 'page' : undefined}>

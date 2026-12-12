@@ -1,0 +1,132 @@
+"use strict";
+
+import { heuteIso, isoDatum, istVergeben, kennzahlen, plusMonate, tageZwischen } from "./plan.js";
+
+// Kennzahlen für die Cockpits von Niederlassungs- und Bereichsleitung. Reine Funktionen auf Listen von Terminen.
+
+// Die Leitungskennzahl „Vergabe gesichert“ rechnet fest mit 6 Monaten, damit Objekte und Bereiche vergleichbar
+// bleiben (die Vorwarnzeit ist persönlich und würde je Person andere Werte liefern).
+export const VERGABE_MONATE = 6;
+
+export const ZIELE_STANDARD = { zielQuote: 95, freigabeGrenzeEur: 5000, eingreifenUnter: 80, prueffallTage: 5 };
+
+const prozent = (teil, ganzes) => (ganzes === 0 ? null : Math.round((teil / ganzes) * 100));
+
+// Ab wann der Nachweis in PROOFM vorlag: Eingang des Berichts, ersatzweise das Durchführungsdatum
+const nachweisAm = (t) => t.nachweis_eingang || t.nachgewiesen_am;
+
+// Nachweisquote zu einem früheren Zeitpunkt, rückwirkend aus Frist und Eingang des Nachweises.
+// `bis` zählt selbst nicht mehr dazu. null = damals war noch nichts fällig und nichts nachgewiesen.
+export function quoteVor(termine, bis) {
+  let nachgewiesen = 0;
+  let offen = 0;
+  for (const t of termine) {
+    const am = t.status === "nachgewiesen" ? nachweisAm(t) : null;
+    if (am && am < bis) nachgewiesen++;
+    else if (t.faellig_am < bis) offen++;
+  }
+  return prozent(nachgewiesen, nachgewiesen + offen);
+}
+
+// Nachweisquote heute; gleiche Formel wie kennzahlen(), aber null statt 100, solange nichts fällig war
+export function quoteHeute(termine, heute = heuteIso()) {
+  const k = kennzahlen(termine, heute);
+  return k.gruen + k.rot === 0 ? null : k.nachweisquote;
+}
+
+// Verlauf: Quote je Monatsende, im laufenden Monat der heutige Stand
+export function verlauf(termine, monate = 12, heute = heuteIso()) {
+  const [jahr, monat] = heute.split("-").map(Number);
+  return Array.from({ length: monate }, (_, i) => {
+    const zurueck = monate - 1 - i;
+    const folgemonat = isoDatum(new Date(jahr, monat - zurueck, 1));
+    const schluessel = isoDatum(new Date(jahr, monat - 1 - zurueck, 1)).slice(0, 7);
+    return { monat: schluessel, quote: zurueck === 0 ? quoteHeute(termine, heute) : quoteVor(termine, folgemonat) };
+  });
+}
+
+const istUeberfaellig = (t, heute) => t.status === "offen" && t.faellig_am < heute;
+
+export function ueberfaellig(termine, heute = heuteIso()) {
+  return termine.filter((t) => istUeberfaellig(t, heute));
+}
+
+// Termine der nächsten 6 Monate: wie viele sind beauftragt?
+export function vergabeGesichert(termine, heute = heuteIso()) {
+  const bis = plusMonate(heute, VERGABE_MONATE);
+  const anstehend = termine.filter((t) => t.status === "offen" && t.faellig_am >= heute && t.faellig_am <= bis);
+  const gesichert = anstehend.filter(istVergeben).length;
+  return { gesichert, gesamt: anstehend.length, prozent: prozent(gesichert, anstehend.length) };
+}
+
+// Stand eines Objekts. Die Regel gilt auf allen Ebenen gleich, damit die Summen der Bereiche die der Niederlassung ergeben.
+//   eingreifen   SV-Prüfung überfällig oder Nachweisquote unter der Grenze
+//   beobachten   Wartung überfällig, Vergabe der nächsten 6 Monate offen oder Prüffall offen
+//   im_plan      sonst
+export function objektStand({ svUeberfaellig, wartungUeberfaellig, quote, vergabe, prueffaelle }, eingreifenUnter = ZIELE_STANDARD.eingreifenUnter) {
+  if (svUeberfaellig > 0 || (quote !== null && quote < eingreifenUnter)) return "eingreifen";
+  if (wartungUeberfaellig > 0 || vergabe.gesichert < vergabe.gesamt || prueffaelle > 0) return "beobachten";
+  return "im_plan";
+}
+
+// Überblick für ein Objekt, einen Bereich oder eine Niederlassung
+export function ueberblick(termine, heute = heuteIso()) {
+  const rot = ueberfaellig(termine, heute);
+  const sv = rot.filter((t) => t.art === "sv_pruefung");
+  const quote = quoteHeute(termine, heute);
+  const monatsanfang = `${heute.slice(0, 7)}-01`;
+  const differenz = (frueher) => (quote === null || frueher === null ? null : quote - frueher);
+  return {
+    quote,
+    zumVormonat: differenz(quoteVor(termine, monatsanfang)),
+    dreiMonate: differenz(quoteVor(termine, plusMonate(monatsanfang, -2))),
+    ueberfaellig: rot.length,
+    svUeberfaellig: sv.length,
+    wartungUeberfaellig: rot.length - sv.length,
+    svObjekte: new Set(sv.map((t) => t.objekt_id)).size,
+    svAeltesterTage: sv.length ? Math.max(...sv.map((t) => tageZwischen(t.faellig_am, heute))) : 0,
+    vergabe: vergabeGesichert(termine, heute),
+  };
+}
+
+// Matrix Gewerk × Spalte (Bereich bzw. Objekt). metrik: ueberfaellig | nicht_beauftragt (nächste 6 Monate)
+export function gewerkMatrix(termine, spalteVon, metrik = "ueberfaellig", heute = heuteIso()) {
+  const bis = plusMonate(heute, VERGABE_MONATE);
+  const zaehlt =
+    metrik === "nicht_beauftragt"
+      ? (t) => t.status === "offen" && t.faellig_am >= heute && t.faellig_am <= bis && !istVergeben(t)
+      : (t) => istUeberfaellig(t, heute);
+  const gewerke = new Map();
+  for (const t of termine) {
+    const gewerk = t.gewerk || "ohne Gewerk";
+    if (!gewerke.has(gewerk)) gewerke.set(gewerk, {});
+    if (!zaehlt(t)) continue;
+    const zeile = gewerke.get(gewerk);
+    const spalte = spalteVon(t);
+    zeile[spalte] = (zeile[spalte] || 0) + 1;
+  }
+  return [...gewerke.entries()]
+    .map(([gewerk, werte]) => ({ gewerk, werte, summe: Object.values(werte).reduce((s, n) => s + n, 0) }))
+    .sort((a, b) => b.summe - a.summe || a.gewerk.localeCompare(b.gewerk));
+}
+
+// Pünktlichkeit je ausführender Firma, letzte 12 Monate: Nachweis lag bis zur Frist in PROOFM vor.
+// Interne Teams erscheinen als eine Zeile. Die schwächsten stehen zuerst.
+export function puenktlichkeit(termine, heute = heuteIso()) {
+  const ab = plusMonate(heute, -12);
+  const firmen = new Map();
+  for (const t of termine) {
+    if (t.faellig_am < ab || t.faellig_am >= heute) continue;
+    const name = t.nachunternehmer_firma || (istVergeben(t) ? "intern, eigene Teams" : null);
+    if (!name) continue;
+    if (!firmen.has(name)) firmen.set(name, { firma: name, nachunternehmerId: t.nachunternehmer_id || null, gewerke: new Set(), termine: 0, puenktlich: 0, ueberfaellig: 0 });
+    const f = firmen.get(name);
+    if (t.gewerk) f.gewerke.add(t.gewerk);
+    f.termine++;
+    if (t.status === "nachgewiesen" && nachweisAm(t) <= t.faellig_am) f.puenktlich++;
+    if (istUeberfaellig(t, heute)) f.ueberfaellig++;
+  }
+  return [...firmen.values()]
+    .map((f) => ({ ...f, gewerke: [...f.gewerke].sort(), prozent: prozent(f.puenktlich, f.termine) }))
+    .sort((a, b) => a.prozent - b.prozent || b.termine - a.termine);
+}

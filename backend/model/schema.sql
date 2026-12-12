@@ -1,4 +1,4 @@
--- PROOFM – Datenmodell (Schema v2)
+-- PROOFM – Datenmodell (Schema v3)
 -- Datumswerte werden als ISO-Text gespeichert (YYYY-MM-DD bzw. YYYY-MM-DDTHH:MM:SS)
 --
 -- Hierarchie: Einheit (Unternehmen › Niederlassung › Bereich) › Objekt › Anlage › Position (Pflicht) › Termin
@@ -15,18 +15,26 @@ CREATE TABLE IF NOT EXISTS einheiten (
     name                TEXT NOT NULL,
     slug                TEXT NOT NULL,           -- Teil der Adresse, z. B. rhein-main
     ziel_quote          INTEGER,                 -- Ziel-Nachweisquote in %, ohne Wert gilt die übergeordnete Einheit
-    freigabe_grenze_eur REAL                     -- ohne Wert gilt die übergeordnete Einheit
+    freigabe_grenze_eur REAL,                    -- Angebote darüber gibt die Bereichsleitung frei
+    eingreifen_unter    INTEGER,                 -- Objekte mit Nachweisquote darunter stehen auf „eingreifen“
+    prueffall_tage      INTEGER                  -- Prüffälle, die länger offen sind, werden hochgestuft
 );
 
 CREATE TABLE IF NOT EXISTS benutzer (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     email         TEXT NOT NULL UNIQUE,
     passwort_hash TEXT NOT NULL,
-    name          TEXT NOT NULL,
-    rolle         TEXT NOT NULL DEFAULT 'objektleitung'
-                  CHECK (rolle IN ('niederlassungsleitung', 'bereichsleitung', 'objektleitung', 'admin')),
-    einheit_id    INTEGER REFERENCES einheiten(id) ON DELETE SET NULL,  -- Niederlassungs- bzw. Bereichsleitung
-    objekt_id     INTEGER REFERENCES objekte(id) ON DELETE SET NULL     -- Objektleitung (optional)
+    name          TEXT NOT NULL
+);
+
+-- Eine Person hat eine oder mehrere Rollen; die erste (kleinste id) gilt nach der Anmeldung.
+-- Niederlassungs- und Bereichsleitung sehen alle Objekte unter ihrer Einheit, die Objektleitung die Objekte,
+-- bei denen sie als objektleitung_id eingetragen ist. Wer mehrere Rollen hat, wechselt über „Ansicht als“.
+CREATE TABLE IF NOT EXISTS benutzer_rollen (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    benutzer_id INTEGER NOT NULL REFERENCES benutzer(id) ON DELETE CASCADE,
+    rolle       TEXT NOT NULL CHECK (rolle IN ('niederlassungsleitung', 'bereichsleitung', 'objektleitung', 'admin')),
+    einheit_id  INTEGER REFERENCES einheiten(id) ON DELETE CASCADE
 );
 
 -- Persönliche Einstellungen; fehlt die Zeile, gelten die Standardwerte
@@ -41,6 +49,7 @@ CREATE TABLE IF NOT EXISTS benutzer_einstellungen (
 CREATE TABLE IF NOT EXISTS objekte (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     einheit_id    INTEGER REFERENCES einheiten(id) ON DELETE SET NULL,  -- Bereich
+    objektleitung_id INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
     name          TEXT NOT NULL,
     slug          TEXT NOT NULL,
     adresse       TEXT,
@@ -136,22 +145,52 @@ CREATE TABLE IF NOT EXISTS protokolle (
     eingangsnummer   TEXT                        -- Bestätigung für den Betrieb (Portal v2)
 );
 
--- Der Mängel-Workflow mit 7 Stufen folgt in Phase 3 (AP10) und ändert die Status-Prüfung (neuer Reset).
+-- Statuskette eines Mangels (siehe controller/lib/mangelStatus.js); „nachpruefung“ = Nachprüfung bestanden, abgeschlossen
 CREATE TABLE IF NOT EXISTS maengel (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    nummer         TEXT UNIQUE,                  -- lesbare Kennung, z. B. M-2026-0141
-    protokoll_id   INTEGER NOT NULL REFERENCES protokolle(id) ON DELETE CASCADE,
-    position_id    INTEGER REFERENCES positionen(id) ON DELETE SET NULL,
-    anlage_id      INTEGER REFERENCES anlagen(id) ON DELETE SET NULL,
-    beschreibung   TEXT NOT NULL,
-    status         TEXT NOT NULL DEFAULT 'offen' CHECK (status IN ('offen', 'erledigt')),
-    verantwortlich TEXT,
-    frist          TEXT,
-    kategorie      TEXT,
-    erstellt_am    TEXT NOT NULL DEFAULT (datetime('now'))
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    nummer          TEXT UNIQUE,                 -- lesbare Kennung, z. B. M-2026-0141
+    protokoll_id    INTEGER NOT NULL REFERENCES protokolle(id) ON DELETE CASCADE,
+    position_id     INTEGER REFERENCES positionen(id) ON DELETE SET NULL,
+    anlage_id       INTEGER REFERENCES anlagen(id) ON DELETE SET NULL,
+    beschreibung    TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'gemeldet'
+                    CHECK (status IN ('gemeldet', 'angebot', 'freigabe', 'beauftragt', 'behoben', 'freimeldung', 'nachpruefung')),
+    verantwortlich  TEXT,
+    frist           TEXT,
+    kategorie       TEXT,                        -- Einstufung der Prüforganisation, z. B. „erheblicher Mangel“
+    angebot_eur     REAL,
+    freigegeben_am  TEXT,
+    freigegeben_von INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+    erstellt_am     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Ein Eintrag je Statuswechsel oder Freigabe
+CREATE TABLE IF NOT EXISTS maengel_historie (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    mangel_id   INTEGER NOT NULL REFERENCES maengel(id) ON DELETE CASCADE,
+    status      TEXT NOT NULL,
+    am          TEXT NOT NULL DEFAULT (datetime('now')),
+    benutzer_id INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+    notiz       TEXT
+);
+
+-- Erinnerungen: automatisch vom E-Mail-Job (von_id leer) oder von der Leitung ausgelöst.
+-- Der E-Mail-Job prüft hier, ob er eine Erinnerung schon verschickt hat.
+CREATE TABLE IF NOT EXISTS erinnerungen (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    art          TEXT NOT NULL CHECK (art IN ('gelb', 'wochenliste', 'nachweis', 'prueffall', 'leitung')),
+    empfaenger_id INTEGER NOT NULL REFERENCES benutzer(id) ON DELETE CASCADE,
+    von_id       INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+    termin_id    INTEGER REFERENCES termine(id) ON DELETE CASCADE,
+    protokoll_id INTEGER REFERENCES protokolle(id) ON DELETE CASCADE,
+    schluessel   TEXT,                           -- z. B. Kalenderwoche der Wochenliste
+    gesendet_am  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_einheiten_slug ON einheiten(parent_id, slug);
+CREATE INDEX IF NOT EXISTS idx_rollen_benutzer ON benutzer_rollen(benutzer_id);
+CREATE INDEX IF NOT EXISTS idx_historie_mangel ON maengel_historie(mangel_id);
+CREATE INDEX IF NOT EXISTS idx_erinnerungen_empfaenger ON erinnerungen(empfaenger_id);
 CREATE INDEX IF NOT EXISTS idx_objekte_einheit ON objekte(einheit_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_anlagen_slug ON anlagen(objekt_id, slug);
 CREATE INDEX IF NOT EXISTS idx_positionen_objekt ON positionen(objekt_id);
@@ -159,4 +198,4 @@ CREATE INDEX IF NOT EXISTS idx_positionen_anlage ON positionen(anlage_id);
 CREATE INDEX IF NOT EXISTS idx_termine_position ON termine(position_id);
 CREATE INDEX IF NOT EXISTS idx_protokolle_objekt ON protokolle(objekt_id);
 
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;

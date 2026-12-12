@@ -20,19 +20,31 @@ export default function Einstellungen({ kontext }) {
     kontext.aktualisieren()
   }
 
+  const { user } = kontext.session
+  const hauptrolle = user.ansichtId === user.ansichten[0].id
   const props = { e: daten.einstellungen, speichern, meldung, setMeldung }
-  const titel = { vorwarnzeit: 'Vorwarnzeit', benachrichtigungen: 'Benachrichtigungen', startseite: 'Startseite' }[kontext.unterseite]
+  const titel = { vorwarnzeit: 'Vorwarnzeit', benachrichtigungen: 'Benachrichtigungen', startseite: 'Startseite', 'ziele-und-grenzen': 'Ziele und Grenzen' }[kontext.unterseite]
   return (
     <div className="seite einstellungen">
       <div className="seite__kopf">
         <div>
           <h1>{titel}</h1>
-          <p className="untertitel">Persönliche Einstellungen von {kontext.session.user?.name}. Sie gelten nur für Sie.</p>
+          <p className="untertitel">
+            {kontext.unterseite === 'ziele-und-grenzen'
+              ? 'Gelten für alle Objekte der Ebene. Ändern können sie die Bereichs- und die Niederlassungsleitung.'
+              : `Persönliche Einstellungen von ${kontext.session.user?.name}. Sie gelten nur für Sie.`}
+          </p>
         </div>
       </div>
       {kontext.unterseite === 'vorwarnzeit' && <Vorwarnzeit {...props} />}
       {kontext.unterseite === 'benachrichtigungen' && <Benachrichtigungen {...props} texte={daten.benachrichtigungen} />}
-      {kontext.unterseite === 'startseite' && <Startseite {...props} objekte={kontext.objekte} />}
+      {kontext.unterseite === 'startseite' && !hauptrolle && (
+        <section className="karte einstellungen__karte">
+          <p>Nach „Ansicht als“ öffnet PROOFM immer die Übersicht der gewählten Ebene. Ihre Startseite gilt nach der Anmeldung und damit für Ihre erste Rolle. Wechseln Sie dorthin, um sie zu ändern.</p>
+        </section>
+      )}
+      {kontext.unterseite === 'startseite' && hauptrolle && <Startseite {...props} objekte={kontext.objekte} heim={kontext.session.heim} />}
+      {kontext.unterseite === 'ziele-und-grenzen' && <Ziele />}
     </div>
   )
 }
@@ -139,8 +151,9 @@ function Benachrichtigungen({ e, texte, speichern, meldung }) {
   )
 }
 
-function Startseite({ e, objekte, speichern, meldung }) {
+function Startseite({ e, objekte, heim, speichern, meldung }) {
   const optionen = [
+    ...(heim === MEINE ? [] : [[`${heim}/uebersicht`, 'Übersicht Ihrer Ebene']]),
     [`${MEINE}/uebersicht`, 'Meine Objekte › Übersicht'],
     [`${MEINE}/termine/vorschau?monate=6`, 'Termine › Vorschau 6 Monate'],
     [`${MEINE}/termine/beauftragung-offen`, 'Termine › Beauftragung offen'],
@@ -172,5 +185,63 @@ function Startseite({ e, objekte, speichern, meldung }) {
       </div>
       <Rueckmeldung meldung={meldung} />
     </section>
+  )
+}
+
+const ZIELE = [
+  ['zielQuote', 'Ziel-Nachweisquote', '%', 'Linie im Verlauf der Cockpits'],
+  ['freigabeGrenzeEur', 'Freigabegrenze für Angebote', '€', 'Darüber gibt die Bereichsleitung frei'],
+  ['eingreifenUnter', 'Eingreifen ab Nachweisquote unter', '%', 'Objekte darunter stehen auf „eingreifen“'],
+  ['prueffallTage', 'Prüffall hochstufen nach', 'Tagen', 'Länger offene Fälle landen bei der Bereichsleitung'],
+]
+
+// Ziele je Einheit; ein leeres Feld übernimmt den Wert der Ebene darüber
+function Ziele() {
+  const [daten, setDaten] = useState(null)
+  useEffect(() => { api('/api/ziele').then(setDaten) }, [])
+  if (!daten) return <div className="laden">Lade Ziele …</div>
+  if (!daten.einheiten?.length) return <section className="karte"><div className="leer">Für Ihre Objekte sind noch keine Ziele hinterlegt.</div></section>
+  return daten.einheiten.map((einheit) => <Zielkarte key={einheit.id} einheit={einheit} aenderbar={daten.aenderbar} />)
+}
+
+function Zielkarte({ einheit, aenderbar }) {
+  const alsText = (werte) => Object.fromEntries(ZIELE.map(([k]) => [k, werte[k] ?? '']))
+  const [form, setForm] = useState(alsText(einheit.eigene))
+  const [gilt, setGilt] = useState(einheit.gilt)
+  const [meldung, setMeldung] = useState(null)
+
+  async function speichern(ev) {
+    ev.preventDefault()
+    const antwort = await api(`/api/ziele/${einheit.id}`, { method: 'PUT', body: form })
+    if (antwort.success) setGilt(antwort.gilt)
+    setMeldung(antwort.success ? { text: '✓ Gespeichert. Gilt ab sofort in allen Cockpits.' } : { fehler: true, text: antwort.message })
+  }
+
+  return (
+    <form className="karte einstellungen__karte" onSubmit={speichern}>
+      <h2>{einheit.name}</h2>
+      {ZIELE.map(([k, titel, zeichen, text]) => (
+        <label key={k} className="einstellungen__ziel">
+          <span><strong>{titel}</strong><br /><span className="leise">{text}</span></span>
+          <span className="zeile">
+            <input
+              inputMode="numeric"
+              value={aenderbar ? form[k] : gilt[k].toLocaleString('de-DE')}
+              placeholder={`${gilt[k].toLocaleString('de-DE')} (übernommen)`}
+              disabled={!aenderbar}
+              onChange={(ev) => { setForm({ ...form, [k]: ev.target.value }); setMeldung(null) }}
+            />
+            {zeichen}
+          </span>
+        </label>
+      ))}
+      {aenderbar && (
+        <div className="zeile">
+          <button className="btn btn--primaer">Speichern</button>
+          <span className="leise">Leer lassen, um den Wert der Ebene darüber zu übernehmen.</span>
+        </div>
+      )}
+      <Rueckmeldung meldung={meldung} />
+    </form>
   )
 }

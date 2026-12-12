@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, datum } from '../api'
-import { baueAdresse } from '../lib/adresse'
+import { baueAdresse, mitSicht } from '../lib/adresse'
 import { ART } from '../begriffe'
 import ZuordnungChip from './ZuordnungChip'
 import './ProtokollTabelle.css'
 
 // Eingegangene Berichte. Prüffälle verlinken auf ihre Prüffall-Seite, wo die Entscheidung fällt.
-export default function ProtokollTabelle({ objektId, basis, grenze, neuLadenSignal, onAenderung }) {
+export default function ProtokollTabelle({ sicht, objektId, basis, grenze, neuLadenSignal, onAenderung }) {
   const [protokolle, setProtokolle] = useState(null)
   const [meldung, setMeldung] = useState(null)
 
-  const laden = () => api(`/api/protokolle${objektId ? `?objektId=${objektId}` : ''}`).then((d) => setProtokolle(d.protokolle || []))
-  useEffect(() => { laden() }, [objektId, neuLadenSignal])
+  const laden = () => api(mitSicht('/api/protokolle', { sicht })).then((d) => setProtokolle(d.protokolle || []))
+  useEffect(() => { laden() }, [sicht, neuLadenSignal])
 
   async function aktion(pfad, methode = 'POST') {
     const antwort = await api(pfad, { method: methode })

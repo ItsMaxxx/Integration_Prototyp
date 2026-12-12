@@ -6,16 +6,18 @@ import * as db from "./database.js";
 import { mitAmpel, kennzahlen, vorschau, isoDatum, VORWARNUNG_STANDARD_MONATE } from "../controller/lib/plan.js";
 import { eindeutigerSlug } from "../controller/lib/slug.js";
 import { objektPfad } from "./adresseModel.js";
+import { sichtbareEinheiten, sichtbareObjekte } from "./zugriffModel.js";
 
-function zaehlerMap() {
-  return new Map(db.getZaehlerJeObjekt().map((z) => [z.objekt_id, z]));
+function zaehlerMap(objektIds) {
+  return new Map(db.getZaehlerJeObjekt(objektIds).map((z) => [z.objekt_id, z]));
 }
 
-export function listeMitKennzahlen(vorwarnungMonate = VORWARNUNG_STANDARD_MONATE) {
-  const termine = db.getAlleTermine();
+// objektIds: die für die Person sichtbaren Objekte (siehe middleware/zugriff.js)
+export function listeMitKennzahlen(objektIds, vorwarnungMonate = VORWARNUNG_STANDARD_MONATE) {
+  const termine = db.getAlleTermine(objektIds);
   const einheiten = db.getAlleEinheiten();
-  const zaehler = zaehlerMap();
-  return db.getAlleObjekte().map((objekt) => {
+  const zaehler = zaehlerMap(objektIds);
+  return db.getAlleObjekte(objektIds).map((objekt) => {
     const eigene = termine.filter((t) => t.objekt_id === objekt.id);
     return {
       ...objekt,
@@ -33,7 +35,7 @@ export function detail(objektId, vorwarnungMonate = VORWARNUNG_STANDARD_MONATE) 
   return {
     ...objekt,
     pfad: objektPfad(objekt),
-    zaehler: zaehlerMap().get(objekt.id),
+    zaehler: zaehlerMap([objekt.id]).get(objekt.id),
     kennzahlen: kennzahlen(termine, undefined, vorwarnungMonate),
     anlagen: db.getAnlagenByObjekt(objektId),
     positionen: db.getPositionenByObjekt(objektId),
@@ -42,25 +44,26 @@ export function detail(objektId, vorwarnungMonate = VORWARNUNG_STANDARD_MONATE) 
   };
 }
 
-// Alle Termine mit Ampel, für ein Objekt oder alle Objekte (Übersicht, Termine-Modul)
-export function termineFuer({ objektId = null, vorwarnungMonate = VORWARNUNG_STANDARD_MONATE } = {}) {
-  return mitAmpel(objektId ? db.getTermineByObjekt(objektId) : db.getAlleTermine(), undefined, vorwarnungMonate);
+// Alle Termine mit Ampel (Übersicht, Termine-Modul)
+export function termineFuer({ objektIds, vorwarnungMonate = VORWARNUNG_STANDARD_MONATE }) {
+  return mitAmpel(db.getAlleTermine(objektIds), undefined, vorwarnungMonate);
 }
 
-// Anstehende Wartungen und SV-Prüfungen der nächsten Monate, für ein Objekt oder alle Objekte
-export function vorschauFuer({ objektId = null, monate = 6, vorwarnungMonate = VORWARNUNG_STANDARD_MONATE } = {}) {
-  const termine = objektId ? db.getTermineByObjekt(objektId) : db.getAlleTermine();
-  return vorschau(termine, monate, undefined, vorwarnungMonate);
+// Anstehende Wartungen und SV-Prüfungen der nächsten Monate
+export function vorschauFuer({ objektIds, monate = 6, vorwarnungMonate = VORWARNUNG_STANDARD_MONATE }) {
+  return vorschau(db.getAlleTermine(objektIds), monate, undefined, vorwarnungMonate);
 }
 
-export function anlegen({ name, adresse, auftraggeber, planStart, einheitId, slug }) {
+// benutzer legt das Objekt an: eine Objektleitung wird dort eingetragen, eine Bereichsleitung legt es in ihrem Bereich an
+export function anlegen({ name, adresse, auftraggeber, planStart, einheitId, slug }, benutzer) {
   try {
     if (!name || !String(name).trim()) return { success: false, message: "Objektname fehlt." };
     const start = planStart && /^\d{4}-\d{2}-\d{2}$/.test(planStart) ? planStart : ersterDesMonats();
-    // Ohne Angabe hängt das Objekt am ersten Bereich, damit es eine Adresse hat (Auswahl folgt mit den Rollen)
-    const bereich = Number(einheitId) || db.getErsterBereich()?.id || null;
+    const bereich = bereichFuer(Number(einheitId) || null, benutzer);
+    if (!bereich) return { success: false, message: "Für diesen Bereich haben Sie keinen Zugriff." };
     const id = db.insertObjekt({
       einheitId: bereich,
+      objektleitungId: benutzer.rolle === "objektleitung" ? benutzer.id : null,
       name: String(name).trim(),
       slug: eindeutigerSlug(slug || name, db.getObjektSlugs(bereich)),
       adresse: adresse || null,
@@ -73,6 +76,18 @@ export function anlegen({ name, adresse, auftraggeber, planStart, einheitId, slu
     console.error(styleText("red", "Fehler in objektModel.anlegen: " + err.message));
     return { success: false, message: "Objekt konnte nicht angelegt werden." };
   }
+}
+
+// Bereich eines neuen Objekts. Jedes Objekt braucht einen, sonst hätte es keine Adresse.
+function bereichFuer(gewuenscht, benutzer) {
+  const bereiche = db.getAlleEinheiten().filter((e) => e.typ === "bereich").map((e) => e.id);
+  if (benutzer.rolle === "objektleitung") {
+    // der Bereich ihrer bisherigen Objekte, sonst der erste
+    const eigener = db.getAlleObjekte(sichtbareObjekte(benutzer))[0]?.einheit_id;
+    return eigener || db.getErsterBereich()?.id || null;
+  }
+  const erlaubt = sichtbareEinheiten(benutzer).filter((id) => bereiche.includes(id));
+  return gewuenscht ? erlaubt.find((id) => id === gewuenscht) || null : erlaubt[0] || null;
 }
 
 function ersterDesMonats() {

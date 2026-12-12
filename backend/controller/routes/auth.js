@@ -4,6 +4,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import * as authModel from "../../model/authModel.js";
 import * as claude from "../lib/claude.js";
+import { requireAuth } from "../middleware/authMiddleware.js";
 import * as einstellungenModel from "../../model/einstellungenModel.js";
 
 const router = express.Router();
@@ -34,6 +35,14 @@ router.post("/api/logout", (req, res) => {
   });
 });
 
+// API-Endpunkt: „Ansicht als“ – zwischen den eigenen Rollen wechseln
+router.post("/api/ansicht", requireAuth, (req, res) => {
+  const user = authModel.wechsleAnsicht(req.session.user, Number(req.body?.ansichtId));
+  if (!user) return res.status(403).json({ success: false, message: "Diese Rolle haben Sie nicht." });
+  req.session.user = user;
+  res.json({ success: true, startseite: einstellungenModel.startseiteFuer(user) });
+});
+
 // API-Endpunkt: Session prüfen (steuert im Frontend, ob die Login-Seite gezeigt wird)
 router.get("/api/session", (req, res) => {
   const user = req.session.user || null;
@@ -42,7 +51,9 @@ router.get("/api/session", (req, res) => {
     user,
     kiAktiv: claude.istAktiv(),
     // Startseite nach der Anmeldung (Einstellungen › Startseite)
-    startseite: user ? einstellungenModel.lesen(user.id).startseite : null,
+    startseite: user ? einstellungenModel.startseiteFuer(user) : null,
+    // Oberste Ebene der aktiven Rolle, Basis für Reiter und Brotkrumen
+    heim: user ? einstellungenModel.heimFuer(user) : null,
   });
 });
 

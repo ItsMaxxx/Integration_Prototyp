@@ -1,13 +1,21 @@
 "use strict";
 
 import * as db from "./database.js";
+import { sichtbareEinheiten, sichtbareObjekte } from "./zugriffModel.js";
 
 // Adressen: /niederlassung/bereich/objekt[/anlagen/anlage]/modul/unterseite/kennung?filter
 // Hier wird nur der Ebenen-Teil (Slugs) in IDs aufgelöst; Modul, Unterseite und Filter liest das Frontend selbst.
 
-// Rollen und die höchste Ebene, die sie sehen dürfen (Zugriffsregeln je Teilbaum folgen mit AP9)
-const HOECHSTE_EBENE = { niederlassungsleitung: 3, bereichsleitung: 2, objektleitung: 1, admin: 3 };
-const STUFE = { niederlassung: 3, bereich: 2, objekt: 1, anlage: 0 };
+// Pfad einer Niederlassung oder eines Bereichs; das Unternehmen hat keine eigene Adresse
+export function einheitPfad(einheitId, einheiten = db.getAlleEinheiten()) {
+  const slugs = [];
+  let e = einheiten.find((x) => x.id === einheitId);
+  while (e && e.typ !== "unternehmen") {
+    slugs.unshift(e.slug);
+    e = einheiten.find((x) => x.id === e.parent_id);
+  }
+  return slugs.length ? `/${slugs.join("/")}` : null;
+}
 
 // Pfad eines Objekts aus der Einheiten-Hierarchie (Bereich → Niederlassung)
 export function objektPfad(objekt, einheiten = db.getAlleEinheiten()) {
@@ -19,7 +27,9 @@ export function objektPfad(objekt, einheiten = db.getAlleEinheiten()) {
 
 // segmente: [niederlassung, bereich?, objekt?], anlageSlug optional
 // Ergebnis: { status: 200 | 403 | 404, ebene, niederlassung, bereich, objekt, anlage }
-export function aufloesen(segmente, anlageSlug, rolle = "objektleitung") {
+// Bei 403 ohne weitere Angaben, damit fremde Namen nicht sichtbar werden. `zugriff` an Niederlassung und Bereich
+// sagt, ob die Ebene in den Brotkrumen anklickbar ist.
+export function aufloesen(segmente, anlageSlug, benutzer) {
   const [nlSlug, bereichSlug, objektSlug] = segmente;
   const ergebnis = { status: 404 };
   const niederlassung = nlSlug && db.getNiederlassungBySlug(nlSlug);
@@ -53,6 +63,14 @@ export function aufloesen(segmente, anlageSlug, rolle = "objektleitung") {
       }
     }
   }
-  ergebnis.status = STUFE[ergebnis.ebene] > (HOECHSTE_EBENE[rolle] ?? 1) ? 403 : 200;
+  const einheiten = sichtbareEinheiten(benutzer);
+  const erlaubt = ergebnis.objekt
+    ? sichtbareObjekte(benutzer).includes(ergebnis.objekt.id)
+    : einheiten.includes((ergebnis.bereich || ergebnis.niederlassung).id);
+  if (!erlaubt) return { status: 403 };
+  for (const ebene of ["niederlassung", "bereich"]) {
+    if (ergebnis[ebene]) ergebnis[ebene].zugriff = einheiten.includes(ergebnis[ebene].id);
+  }
+  ergebnis.status = 200;
   return ergebnis;
 }

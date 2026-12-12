@@ -5,8 +5,17 @@
 //   /einstellungen/vorwarnzeit
 // Die Adresse ist die einzige Quelle für diesen Zustand; Seiten halten ihn nicht zusätzlich.
 
+const NU_LEITUNG = [['puenktlichkeit', 'Pünktlichkeit'], ['wer-macht-was', 'Wer macht was wo'], ['kontakte', 'Kontakte']]
+
+// unterseiten gelten für Objekt und „Meine Objekte“; je Ebene kann es abweichende geben (unterseitenFuer)
 export const MODULE = [
-  { id: 'uebersicht', titel: 'Übersicht', unterseiten: [['kennzahlen', 'Kennzahlen']] },
+  {
+    id: 'uebersicht',
+    titel: 'Übersicht',
+    unterseiten: [['kennzahlen', 'Kennzahlen']],
+    niederlassung: [['kennzahlen', 'Kennzahlen'], ['bereiche', 'Bereiche'], ['gewerke', 'Gewerke']],
+    bereich: [['kennzahlen', 'Kennzahlen'], ['objekte', 'Objekte'], ['entscheidungen', 'Entscheidungen']],
+  },
   {
     id: 'termine',
     titel: 'Termine',
@@ -17,19 +26,31 @@ export const MODULE = [
     titel: 'Nachweise',
     unterseiten: [['eingang', 'Eingang'], ['prueffaelle', 'Prüffälle'], ['protokolle', 'Alle Protokolle'], ['upload-seite', 'Upload-Seite für Betriebe']],
   },
-  { id: 'maengel', titel: 'Mängel', unterseiten: [['offen', 'Offen'], ['erledigt', 'Erledigt'], ['alle', 'Alle']] },
+  { id: 'maengel', titel: 'Mängel', unterseiten: [['offen', 'Offen'], ['freigabe', 'Warten auf Freigabe'], ['erledigt', 'Erledigt'], ['alle', 'Alle']] },
   { id: 'anlagen', titel: 'Anlagen', unterseiten: [['liste', 'Anlagenliste'], ['vergabe', 'Leistungen und Vergabe'], ['lv-import', 'LV einlesen']] },
-  { id: 'nachunternehmer', titel: 'Nachunternehmer', unterseiten: [['kontakte', 'Kontakte']] },
+  {
+    id: 'berichte',
+    titel: 'Berichte',
+    unterseiten: [['monatsbericht', 'Monatsbericht'], ['anlagenblatt', 'Anlagenblatt']],
+  },
+  {
+    id: 'nachunternehmer',
+    titel: 'Nachunternehmer',
+    unterseiten: [['kontakte', 'Kontakte'], ['wer-macht-was', 'Wer macht was wo'], ['puenktlichkeit', 'Pünktlichkeit']],
+    niederlassung: NU_LEITUNG,
+    bereich: NU_LEITUNG,
+  },
 ]
 
 export const EINSTELLUNGEN = {
   id: 'einstellungen',
   titel: 'Einstellungen',
-  unterseiten: [['vorwarnzeit', 'Vorwarnzeit'], ['benachrichtigungen', 'Benachrichtigungen'], ['startseite', 'Startseite']],
+  unterseiten: [['vorwarnzeit', 'Vorwarnzeit'], ['benachrichtigungen', 'Benachrichtigungen'], ['startseite', 'Startseite'], ['ziele-und-grenzen', 'Ziele und Grenzen']],
 }
 
 const MODUL_IDS = MODULE.map((m) => m.id)
 export const modul = (id) => (id === 'einstellungen' ? EINSTELLUNGEN : MODULE.find((m) => m.id === id))
+export const unterseitenFuer = (m, ebene) => m[ebene] || m.unterseiten
 
 // Zerlegt einen Pfad. Ergebnis: { ebene, slugs, modul, unterseite, kennung, gueltig }
 // ebene: start | meine | objekt | anlage | niederlassung | bereich | einstellungen | hilfe
@@ -42,10 +63,10 @@ export function parseAdresse(pfad) {
 
   // Ebenen über dem Objekt: /niederlassung[/modul…] und /niederlassung/bereich[/modul…]
   if (s.length === 1 || MODUL_IDS.includes(s[1])) {
-    return { ebene: 'niederlassung', slugs: { niederlassung: s[0] }, modul: s[1] || 'uebersicht', gueltig: true }
+    return pruefe({ ebene: 'niederlassung', slugs: { niederlassung: s[0] }, modul: s[1] || 'uebersicht', unterseite: s[2], kennung: s[3], extra: s.slice(4) })
   }
   if (s.length === 2 || MODUL_IDS.includes(s[2])) {
-    return { ebene: 'bereich', slugs: { niederlassung: s[0], bereich: s[1] }, modul: s[2] || 'uebersicht', gueltig: true }
+    return pruefe({ ebene: 'bereich', slugs: { niederlassung: s[0], bereich: s[1] }, modul: s[2] || 'uebersicht', unterseite: s[3], kennung: s[4], extra: s.slice(5) })
   }
 
   const slugs = { niederlassung: s[0], bereich: s[1], objekt: s[2] }
@@ -61,13 +82,16 @@ export function parseAdresse(pfad) {
 function pruefe(a) {
   const m = modul(a.modul)
   if (!m || a.extra?.length) return { ...a, gueltig: false }
-  const unterseite = a.unterseite || m.unterseiten[0][0]
-  const gueltig = m.unterseiten.some(([id]) => id === unterseite)
-  // Kennungen gibt es nur bei Prüffällen (PR-…), Mängeln (M-…) und den Schritten des LV-Imports (schritt-2)
+  const unterseiten = unterseitenFuer(m, a.ebene)
+  const unterseite = a.unterseite || unterseiten[0][0]
+  const gueltig = unterseiten.some(([id]) => id === unterseite)
+  // Kennungen gibt es bei Prüffällen (PR-…), Mängeln (M-…), Schritten des LV-Imports (schritt-2)
+  // und Berichten (Monatsbericht 2026-11, Anlagenblatt az-0417)
   const kennungErlaubt =
     !a.kennung ||
     (a.modul === 'nachweise' && unterseite === 'prueffaelle') ||
     a.modul === 'maengel' ||
+    (a.modul === 'berichte' && (unterseite === 'monatsbericht' ? /^\d{4}-(0[1-9]|1[0-2])$/.test(a.kennung) : unterseite === 'anlagenblatt')) ||
     (a.modul === 'anlagen' && unterseite === 'lv-import' && /^schritt-[123]$/.test(a.kennung))
   return { ...a, unterseite, gueltig: gueltig && kennungErlaubt }
 }
@@ -81,3 +105,9 @@ export function baueAdresse(basis, modulId, unterseite, kennung, filter) {
 }
 
 export const MEINE = '/meine-objekte'
+
+// Hängt die Ebene der aktuellen Ansicht an einen API-Pfad (?objektId=… bzw. ?einheitId=…)
+export function mitSicht(pfad, kontext) {
+  if (!kontext.sicht) return pfad
+  return `${pfad}${pfad.includes('?') ? '&' : '?'}${kontext.sicht}`
+}

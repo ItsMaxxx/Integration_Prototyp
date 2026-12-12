@@ -17,7 +17,7 @@ export default function Nachweise({ kontext }) {
       <div className="seite">
         <div className="seite__kopf"><div><h1>Alle Berichte</h1><p className="untertitel">Alle eingegangenen Berichte, der neueste zuerst.</p></div></div>
         <section className="karte">
-          <ProtokollTabelle objektId={kontext.objekt?.id} basis={kontext.basis} onAenderung={kontext.aktualisieren} />
+          <ProtokollTabelle sicht={kontext.sicht} objektId={kontext.objekt?.id} basis={kontext.basis} onAenderung={kontext.aktualisieren} />
         </section>
       </div>
     )
@@ -114,7 +114,7 @@ function Eingang({ kontext }) {
 
       <section className="karte">
         <h2>Zuletzt eingegangen</h2>
-        <ProtokollTabelle objektId={kontext.objekt?.id} basis={kontext.basis} grenze={8} neuLadenSignal={signal} onAenderung={kontext.aktualisieren} />
+        <ProtokollTabelle sicht={kontext.sicht} objektId={kontext.objekt?.id} basis={kontext.basis} grenze={8} neuLadenSignal={signal} onAenderung={kontext.aktualisieren} />
         <Link to={baueAdresse(kontext.basis, 'nachweise', 'protokolle')}>Alle Berichte</Link>
       </section>
     </div>

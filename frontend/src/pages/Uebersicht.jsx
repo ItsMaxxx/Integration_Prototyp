@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, datum } from '../api'
-import { baueAdresse } from '../lib/adresse'
+import { baueAdresse, mitSicht } from '../lib/adresse'
 import { ART, BEGRIFFE, vergabeText } from '../begriffe'
 import Kennzahl from '../components/Kennzahl'
 import Terminchart from '../components/Terminchart'
@@ -14,14 +14,16 @@ export default function Uebersicht({ kontext }) {
   const [termine, setTermine] = useState(null)
   const [einstellungen, setEinstellungen] = useState(null)
   const [northstar, setNorthstar] = useState(null)
+  const [erinnerungen, setErinnerungen] = useState([])
   const [suche, setSuche] = useSearchParams()
   const objektId = kontext.objekt?.id
 
   useEffect(() => {
-    api(`/api/termine${objektId ? `?objektId=${objektId}` : ''}`).then((d) => setTermine(d.termine || []))
+    api(mitSicht('/api/termine', kontext)).then((d) => setTermine(d.termine || []))
     api('/api/einstellungen').then((d) => setEinstellungen(d.einstellungen))
     if (!objektId) api('/api/dashboard').then((d) => setNorthstar(d.northstar))
-  }, [objektId])
+    api(mitSicht('/api/erinnerungen', kontext)).then((d) => setErinnerungen(d.erinnerungen || []))
+  }, [kontext.sicht])
 
   const objekte = kontext.objekte
   const pfadVon = useMemo(() => Object.fromEntries(objekte.map((o) => [o.id, o.pfad])), [objekte])
@@ -74,6 +76,8 @@ export default function Uebersicht({ kontext }) {
           <NeuesObjektKnopf />
         </div>
       )}
+
+      {erinnerungen.length > 0 && <Erinnerungen liste={erinnerungen} pfadVon={pfadVon} />}
 
       <div className="raster raster--4">
         <Kennzahl titel={BEGRIFFE.ueberfaellig.name} wert={rot.length} farbe={rot.length ? 'rot' : 'gruen'} hinweis="Frist abgelaufen, kein Nachweis" info={BEGRIFFE.ueberfaellig.erklaerung} to={baueAdresse(kontext.basis, 'termine', 'ueberfaellig')} />
@@ -198,7 +202,7 @@ function ObjektKopf({ kontext, prueffaelle }) {
     if (!confirm(`Objekt "${objekt.name}" mit allen Anlagen, Terminen und Berichten löschen?`)) return
     await api(`/api/objekte/${objekt.id}`, { method: 'DELETE' })
     kontext.aktualisieren()
-    navigate('/meine-objekte/uebersicht')
+    navigate(`${kontext.session.heim}/uebersicht`)
   }
   if (!objekt) return null
   return (
@@ -218,6 +222,29 @@ function ObjektKopf({ kontext, prueffaelle }) {
         </div>
       </div>
     </>
+  )
+}
+
+// Erinnerungen der Bereichs- oder Niederlassungsleitung, deren Anlass noch besteht; je Fall nur die neueste
+function Erinnerungen({ liste, pfadVon }) {
+  const faelle = [...new Map([...liste].reverse().map((e) => [`${e.termin_id}|${e.protokoll_id}`, e])).values()]
+  return (
+    <div className="banner banner--gelb" role="status">
+      <span className="zahl zahl--gelb">{faelle.length}</span>
+      <span>
+        <strong>Ihre Leitung bittet um Klärung:</strong>
+        {faelle.map((e) => (
+          <div key={e.id}>
+            {e.termin_id ? (
+              <><Link to={`${pfadVon[e.objekt_id]}/anlagen/${e.anlage_slug}`}>{e.anlage}</Link>, {ART[e.leistung_art]} mit Frist {datum(e.faellig_am)}</>
+            ) : (
+              <>Prüffall <Link to={baueAdresse(pfadVon[e.objekt_id], 'nachweise', 'prueffaelle', e.nummer)}>{e.dateiname}</Link></>
+            )}{' '}
+            <span className="leise">({e.objekt_name}, {e.von_name} am {datum(e.gesendet_am)})</span>
+          </div>
+        ))}
+      </span>
+    </div>
   )
 }
 

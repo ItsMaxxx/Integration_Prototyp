@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, datum, zyklusText } from '../api'
 import { baueAdresse } from '../lib/adresse'
-import { ART, BEGRIFFE, vergabeText } from '../begriffe'
+import { ART, BEGRIFFE, mangelStatusText, vergabeText } from '../begriffe'
 import Ampel from '../components/Ampel'
 import InfoTipp from '../components/InfoTipp'
 import { Segmente } from './Uebersicht'
@@ -41,7 +41,10 @@ export default function Anlage({ kontext }) {
             {arten.length > 1 ? `Eine Anlage, ${anlage.leistungen.length} Pflichten: ${arten.join(' und ')}` : `${anlage.leistungen.length} Pflicht: ${arten[0] || '–'}`}
           </p>
         </div>
-        <Link className="btn btn--primaer" to={baueAdresse(kontext.basis, 'nachweise', 'eingang')}>Protokoll hochladen</Link>
+        <div className="zeile">
+          <Link className="btn" to={baueAdresse(kontext.basis, 'berichte', 'anlagenblatt', kontext.anlage.slug)}>Anlagenblatt drucken</Link>
+          <Link className="btn btn--primaer" to={baueAdresse(kontext.basis, 'nachweise', 'eingang')}>Protokoll hochladen</Link>
+        </div>
       </div>
       <div className="anlage__raster">
         <Stammdaten anlage={anlage} onGespeichert={() => { laden(); kontext.aktualisieren() }} />
@@ -175,7 +178,7 @@ function Nachweise({ anlage, kontext }) {
                       ) : (
                         maengel.map((m) => (
                           <div key={m.id}>
-                            <Link to={baueAdresse(kontext.basis, 'maengel', 'alle', m.nummer)}>{m.nummer}</Link> {m.status}
+                            <Link to={baueAdresse(kontext.basis, 'maengel', 'alle', m.nummer)}>{m.nummer}</Link> {mangelStatusText(m.status)}
                           </div>
                         ))
                       )}

@@ -186,6 +186,7 @@ textarea:focus {
   outline: 2px solid rgba(61, 220, 151, 0.4);
   border-color: var(--akzent);
 }
+input[type='date'] { color-scheme: dark; }
 select option {
   background: var(--bg-2);
 }
@@ -328,6 +329,8 @@ th.zahlspalte { text-align: right; }
   background: rgba(0, 0, 0, 0.15);
   margin-bottom: 0.75rem;
 }
+.filter__wahl { flex-direction: row; align-items: center; gap: 0.5rem; font-size: 0.75rem; font-weight: 600; }
+.filter__wahl select { font-size: 0.88rem; min-height: 36px; background: transparent; border-color: #2a4458; }
 .filter__rechts { margin-left: auto; font-weight: 600; }
 .segmente { display: inline-flex; align-items: center; flex-wrap: wrap; }
 .segmente__titel { font-size: 0.75rem; font-weight: 600; color: var(--text-leise); margin-right: 0.5rem; }

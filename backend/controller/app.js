@@ -32,13 +32,17 @@ const { default: portalRouter } = await import("./routes/portal.js");
 const { default: adressenRouter } = await import("./routes/adressen.js");
 const { default: einstellungenRouter } = await import("./routes/einstellungen.js");
 const { default: anlagenRouter } = await import("./routes/anlagen.js");
-const { seedDemoBenutzer } = await import("../model/authModel.js");
+const { default: cockpitRouter } = await import("./routes/cockpit.js");
+const { default: maengelRouter } = await import("./routes/maengel.js");
+const { default: berichteRouter } = await import("./routes/berichte.js");
+const { seedDemoBenutzer, seedDemoRollen } = await import("../model/authModel.js");
 const { seedDemo } = await import("../scripts/seed.js");
 const claude = await import("./lib/claude.js");
 
 // Beim ersten Start: Demo-Benutzer + Demo-Objekte anlegen
 seedDemoBenutzer();
 seedDemo();
+seedDemoRollen();
 
 const app = express();
 const port = process.env.APP_PORT;
@@ -59,12 +63,15 @@ app.use(dashboardRouter);       // Portfolio, Eskalationen, Northstar
 app.use(objekteRouter);         // Objekte + Detail (Anlagen, Termine), Termine, Vorschau
 app.use(lvRouter);              // LV-Ingestion
 app.use(positionenRouter);      // Disposition intern/extern
-app.use(protokolleRouter);      // Nachweis-Engine, Prüf-Warteschlange, Mängel
+app.use(protokolleRouter);      // Nachweis-Engine, Prüffälle
 app.use(nachunternehmerRouter); // Stammdaten Nachunternehmer
 app.use(portalRouter);          // Upload-Portal ohne Login
 app.use(adressenRouter);        // Adressen auflösen, Zähler für Navigation
 app.use(einstellungenRouter);   // persönliche Einstellungen (Vorwarnzeit, Startseite)
 app.use(anlagenRouter);         // Anlage mit Stammdaten, Vorwarnzeit je Leistung
+app.use(cockpitRouter);         // Cockpits und Kennzahlen für Niederlassungs- und Bereichsleitung
+app.use(maengelRouter);         // Mängel mit Statuskette und Freigabe
+app.use(berichteRouter);        // Monatsbericht
 
 // Unbekannte API-Routen als JSON beantworten
 app.use("/api", (req, res) => res.status(404).json({ success: false, message: "Endpunkt nicht gefunden." }));

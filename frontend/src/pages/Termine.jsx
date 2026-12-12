@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, datum, monatsname } from '../api'
-import { baueAdresse } from '../lib/adresse'
+import { baueAdresse, mitSicht } from '../lib/adresse'
 import { ART, BEGRIFFE, vergabeText } from '../begriffe'
 import Ampel from '../components/Ampel'
 import InfoTipp from '../components/InfoTipp'
@@ -22,8 +22,8 @@ export default function Termine({ kontext }) {
   const seite = kontext.unterseite
 
   useEffect(() => {
-    api(`/api/termine${objektId ? `?objektId=${objektId}` : ''}`).then((d) => setTermine(d.termine || []))
-  }, [objektId])
+    api(mitSicht('/api/termine', kontext)).then((d) => setTermine(d.termine || []))
+  }, [kontext.sicht])
 
   if (!termine) return <div className="laden">Lade Termine …</div>
 
@@ -37,6 +37,7 @@ export default function Termine({ kontext }) {
   const monate = Number(suche.get('monate')) || 6
   const art = suche.get('art') || 'alle'
   const stand = suche.get('stand') || 'alle'
+  const gewerk = suche.get('gewerk')
   // Jahresplan braucht ein Objekt; in „Meine Objekte“ ist das erste vorausgewählt
   const filterObjekt = objektId ? null : objekte.find((o) => o.slug === suche.get('objekt')) || (seite === 'jahresplan' ? objekte[0] : null)
 
@@ -47,7 +48,7 @@ export default function Termine({ kontext }) {
     return d.toISOString().slice(0, 10)
   }
   let liste = termine.filter(
-    (t) => (!filterObjekt || t.objekt_id === filterObjekt.id) && (art === 'alle' || (art === 'sv' ? t.art === 'sv_pruefung' : t.art === 'wartung')),
+    (t) => (!gewerk || (t.gewerk || 'ohne Gewerk') === gewerk) && (!filterObjekt || t.objekt_id === filterObjekt.id) && (art === 'alle' || (art === 'sv' ? t.art === 'sv_pruefung' : t.art === 'wartung')),
   )
   if (seite === 'vorschau') {
     liste = liste.filter((t) => t.status === 'offen' && t.faellig_am >= heute && t.faellig_am <= bis(monate))
@@ -80,11 +81,18 @@ export default function Termine({ kontext }) {
             <Segmente
               titel="Objekt"
               wert={filterObjekt?.slug || 'alle'}
-              optionen={[...(seite === 'jahresplan' ? [] : [['alle', 'Alle meine Objekte']]), ...objekte.map((o) => [o.slug, o.name])]}
+              optionen={[...(seite === 'jahresplan' ? [] : [['alle', 'Alle Objekte']]), ...objekte.map((o) => [o.slug, o.name])]}
               onWahl={(w) => setze('objekt', w)}
             />
           )}
           <Segmente titel="Leistung" wert={art} optionen={[['alle', 'SV-Prüfung und Wartung'], ['sv', 'nur SV-Prüfung'], ['wartung', 'nur Wartung']]} onWahl={(w) => setze('art', w)} />
+          <label className="filter__wahl">
+            Gewerk
+            <select value={gewerk || 'alle'} onChange={(e) => setze('gewerk', e.target.value)}>
+              <option value="alle">Alle Gewerke</option>
+              {[...new Set(termine.map((t) => t.gewerk || 'ohne Gewerk'))].sort().map((g) => <option key={g}>{g}</option>)}
+            </select>
+          </label>
           {seite === 'vorschau' && (
             <Segmente titel="Stand" wert={stand} optionen={[['alle', 'Alle'], ['jetzt', 'jetzt beauftragen'], ['beauftragt', 'beauftragt']]} onWahl={(w) => setze('stand', w)} />
           )}

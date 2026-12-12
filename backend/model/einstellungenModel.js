@@ -3,6 +3,7 @@
 import { styleText } from "node:util";
 import * as db from "./database.js";
 import { VORWARNUNG_STANDARD_MONATE } from "../controller/lib/plan.js";
+import { einheitPfad } from "./adresseModel.js";
 
 export const STANDARD_STARTSEITE = "/meine-objekte/uebersicht";
 
@@ -14,7 +15,7 @@ export const BENACHRICHTIGUNGEN = {
 };
 
 // Persönliche Einstellungen mit Standardwerten, wenn noch nichts gespeichert ist
-export function lesen(benutzerId) {
+export function lesen(benutzerId, standardStartseite = STANDARD_STARTSEITE) {
   const zeile = benutzerId ? db.getEinstellungen(benutzerId) : null;
   let gespeichert = {};
   try {
@@ -28,7 +29,7 @@ export function lesen(benutzerId) {
     benachrichtigungen: Object.fromEntries(
       Object.entries(BENACHRICHTIGUNGEN).map(([k, b]) => [k, typeof gespeichert[k] === "boolean" ? gespeichert[k] : b.standard]),
     ),
-    startseite: zeile?.startseite || STANDARD_STARTSEITE,
+    startseite: zeile?.startseite || standardStartseite,
     standardVorwarnung: VORWARNUNG_STANDARD_MONATE,
   };
 }
@@ -63,6 +64,20 @@ export function speichern(benutzerId, eingabe = {}) {
     console.error(styleText("red", "Fehler in einstellungenModel.speichern: " + err.message));
     return { success: false, message: "Einstellungen konnten nicht gespeichert werden." };
   }
+}
+
+// Startseite nach der Anmeldung. Die gespeicherte gilt für die erste Rolle der Person; nach „Ansicht als“
+// öffnet sich die Startseite der gewählten Ebene, weil die gespeicherte dort gesperrt sein kann.
+export function startseiteFuer(user) {
+  const standard = ebenenPfad(user);
+  return user.ansichtId === user.ansichten?.[0]?.id ? lesen(user.id, standard).startseite : standard;
+}
+
+const ebenenPfad = (user) => `${heimFuer(user)}/uebersicht`;
+
+// Oberste Ebene der aktiven Rolle: /rhein-main, /rhein-main/frankfurt oder /meine-objekte
+export function heimFuer(user) {
+  return (user.rolle !== "objektleitung" && user.einheitId && einheitPfad(user.einheitId)) || "/meine-objekte";
 }
 
 // Vorwarnzeit für die Ampel: Zahl oder { standard, wartung } (siehe plan.monateFuer)

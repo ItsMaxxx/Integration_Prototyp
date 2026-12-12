@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, datum } from '../api'
-import { baueAdresse } from '../lib/adresse'
+import { baueAdresse, mitSicht } from '../lib/adresse'
 import { ART, BEGRIFFE, passtText } from '../begriffe'
 
 // Nachweise › Prüffälle: Berichte, bei denen PROOFM sich nicht sicher ist. Jeder Fall hat eine eigene Adresse (…/prueffaelle/PR-2026-0184).
@@ -9,11 +9,10 @@ export default function Prueffaelle({ kontext }) {
   const navigate = useNavigate()
   const [faelle, setFaelle] = useState(null)
   const [signal, setSignal] = useState(0)
-  const objektId = kontext.objekt?.id
 
   useEffect(() => {
-    api(`/api/protokolle?zuordnung=pruefen${objektId ? `&objektId=${objektId}` : ''}`).then((d) => setFaelle(d.protokolle || []))
-  }, [objektId, signal])
+    api(mitSicht('/api/protokolle?zuordnung=pruefen', kontext)).then((d) => setFaelle(d.protokolle || []))
+  }, [kontext.sicht, signal])
 
   if (!faelle) return <div className="laden">Lade Prüffälle …</div>
   const kennung = kontext.kennung || faelle[0]?.nummer

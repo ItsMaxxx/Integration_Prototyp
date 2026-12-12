@@ -38,11 +38,36 @@ export const BEGRIFFE = {
     name: 'Equipment-Nr.',
     erklaerung: 'Eindeutige Nummer der Anlage. Steht sie im Bericht, ordnet PROOFM ihn sicher zu.',
   },
+  vergabeGesichert: {
+    name: 'Vergabe gesichert',
+    erklaerung: 'Anteil der Termine der nächsten 6 Monate, für die schon eine Firma oder eine Kostenstelle eingetragen ist. Rechnet für alle fest mit 6 Monaten, damit Objekte vergleichbar sind.',
+  },
   uploadSeite: {
     name: 'Upload-Seite für Betriebe',
     erklaerung: 'Link für externe Firmen. Sie laden damit ohne Konto Berichte für dieses Objekt hoch und sehen keine Fristen oder Preise.',
   },
 }
+
+// Stand eines Objekts in den Cockpits (Regel in backend/controller/lib/kennzahlen.js)
+export const STAND = {
+  eingreifen: ['chip--rot', '✕ eingreifen'],
+  beobachten: ['chip--gelb', '! beobachten'],
+  im_plan: ['chip--gruen', '✓ im Plan'],
+}
+export const standRegel = (grenze) =>
+  `Eingreifen: SV-Prüfung überfällig oder Nachweisquote unter ${grenze} %. Beobachten: Wartung überfällig, Vergabe der nächsten 6 Monate offen oder Prüffall offen. Sonst im Plan.`
+
+// Statuskette eines Mangels; die Reihenfolge ist fest (backend/controller/lib/mangelStatus.js)
+export const MANGEL_STUFEN = [
+  ['gemeldet', 'Gemeldet'],
+  ['angebot', 'Angebot angefordert'],
+  ['freigabe', 'Freigabe'],
+  ['beauftragt', 'Beauftragt'],
+  ['behoben', 'Behoben'],
+  ['freimeldung', 'Freimeldung'],
+  ['nachpruefung', 'Nachprüfung'],
+]
+export const mangelStatusText = (status) => (status === 'nachpruefung' ? 'abgeschlossen' : Object.fromEntries(MANGEL_STUFEN)[status])
 
 export const AMPEL = { gruen: 'nachgewiesen', gelb: 'jetzt beauftragen', rot: 'überfällig', grau: 'geplant' }
 

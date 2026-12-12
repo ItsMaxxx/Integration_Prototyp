@@ -22,7 +22,7 @@ export default function App() {
         {/* Upload-Seite für Betriebe: ohne Anmeldung, ohne Navigation (/portal bleibt für alte Links) */}
         <Route path="/upload/:token" element={<Portal />} />
         <Route path="/portal/:token" element={<Portal />} />
-        <Route path="*" element={session.loggedIn ? <Rahmen session={session} onLogout={ladeSession} /> : <ZurAnmeldung />} />
+        <Route path="*" element={session.loggedIn ? <Rahmen session={session} onSession={ladeSession} /> : <ZurAnmeldung />} />
       </Routes>
     </BrowserRouter>
   )

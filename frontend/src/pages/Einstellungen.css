@@ -12,3 +12,6 @@
 .einstellungen__radio--block { align-items: flex-start; padding: 0.5rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .einstellungen__radio--block input:not([type='radio']) { margin-top: 0.4rem; width: min(100%, 460px); }
 .einstellungen__regeln summary { cursor: pointer; font-weight: 600; }
+
+.einstellungen__ziel { flex-direction: row; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; color: var(--text); font-size: 0.95rem; }
+.einstellungen__ziel input { width: 170px; text-align: right; }

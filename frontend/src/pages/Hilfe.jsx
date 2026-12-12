@@ -76,12 +76,16 @@ export default function Hilfe() {
 
           <Abschnitt id="navigation" titel="Reiter, Seitenleiste, Adressen">
             <ul>
-              <li><strong>Reiter oben</strong> sind die Module: Übersicht, Termine, Nachweise, Mängel, Anlagen, Nachunternehmer. Die Zahl am Reiter zeigt offene Prüffälle bzw. offene Mängel.</li>
+              <li><strong>Reiter oben</strong> sind die Module: Übersicht, Termine, Nachweise, Mängel, Anlagen, Berichte, Nachunternehmer. Die Zahl am Reiter zeigt offene Prüffälle bzw. offene Mängel.</li>
               <li><strong>Seitenleiste links</strong> zeigt die Unterseiten des Moduls, von oben nach unten in der Reihenfolge der Arbeit.</li>
               <li><strong>Brotkrumen</strong> unter den Reitern zeigen die Ebene: Meine Objekte, dann Niederlassung › Bereich › Objekt › Anlage. Ein Klick wechselt die Ebene und bleibt im Modul. Ebenen über Ihrer eigenen sind sichtbar, aber nicht anklickbar.</li>
               <li>
                 <strong>Jede Ansicht hat eine Adresse</strong>, auch mit Filtern, z. B. <code>/meine-objekte/termine/vorschau?monate=6&amp;art=sv</code>.
                 „Link kopieren“ kopiert sie zum Speichern oder Weiterschicken. Wer einen Link ohne Berechtigung öffnet, sieht „Kein Zugriff“.
+              </li>
+              <li>
+                <strong>Ansicht als</strong> erscheint nur, wenn Sie mehrere Rollen haben. Die Objektleitung sieht ihre eigenen Objekte,
+                die Bereichsleitung alle Objekte ihres Bereichs, die Niederlassungsleitung alle Bereiche. Jede Rolle hat eine eigene Übersicht.
               </li>
               <li>Ihre <Link to="/einstellungen/startseite">Startseite</Link> nach der Anmeldung legen Sie in den Einstellungen fest.</li>
             </ul>
@@ -90,17 +94,22 @@ export default function Hilfe() {
           <Abschnitt id="module" titel="Was in welchem Modul steht">
             <dl className="hilfe__begriffe">
               <dt>Übersicht</dt>
-              <dd>Überfällig, Jetzt beauftragen, Bitte prüfen, Nachweisquote; Termine der nächsten 12 Monate als Diagramm, filterbar nach Objekt und Leistung.</dd>
+              <dd>Überfällig, Jetzt beauftragen, Bitte prüfen, Nachweisquote; Termine der nächsten 12 Monate als Diagramm, filterbar nach Objekt und Leistung. Bereichs- und Niederlassungsleitung sehen stattdessen den Verlauf der Nachweisquote, ihre Objekte nach Handlungsbedarf und hochgestufte Fälle.</dd>
               <dt>Termine</dt>
               <dd>Vorschau für 3, 6, 9 oder 12 Monate, Überfällig, Beauftragung offen und der Jahresplan je Objekt mit Link zum Nachweis.</dd>
               <dt>Nachweise</dt>
               <dd>Eingang zum Hochladen mit Ergebnis-Karte, Prüffälle, alle Berichte und die Upload-Seite für Betriebe.</dd>
               <dt>Mängel</dt>
-              <dd>Aus Berichten erkannte Defekte als Folgeaufgaben, jeder mit eigener Nummer und Adresse.</dd>
+              <dd>
+                Aus Berichten erkannte Defekte. Jeder läuft durch sieben Schritte: gemeldet, Angebot angefordert, Freigabe, beauftragt, behoben,
+                Freimeldung, Nachprüfung. Liegt ein Angebot über der Freigabegrenze, muss die Bereichsleitung es freigeben.
+              </dd>
               <dt>Anlagen</dt>
               <dd>Anlagenliste, Leistungen und Vergabe, LV einlesen. Die Anlagenseite zeigt Stammdaten, jede Pflicht mit eigener Vorwarnzeit sowie Nachweise und Mängel.</dd>
+              <dt>Berichte</dt>
+              <dd>Monatsbericht für Auftraggeber und Property Management und Anlagenblatt für den Ordner vor Ort. „Als PDF speichern“ öffnet den Druckdialog.</dd>
               <dt>Nachunternehmer</dt>
-              <dd>Kontakte der externen Firmen, die Sie bei der Vergabe auswählen.</dd>
+              <dd>Pünktlichkeit je Firma, wer welche Leistung wo erbringt und die Kontakte, die Sie bei der Vergabe auswählen.</dd>
             </dl>
           </Abschnitt>
 

@@ -11,8 +11,9 @@ Der Prototyp setzt die Roadmap-Stufe **„Now“** aus dem Strategiedokument um:
 |---|---|
 | 1 · LV-Ingestion | LV als **XLSX, CSV oder PDF** hochladen → Positionen (Pos., Anlage, Leistung, Norm, Zyklus, Preis, intern/extern) werden extrahiert → Vorschau prüfen/korrigieren → übernehmen |
 | 2 · Wartungsplan & Disposition | Positionen mit gleichem Anlagennamen werden zu einer **Anlage** gebündelt (z. B. Aufzug: Wartung + Hauptprüfung); Termine für 24 Monate aus dem Zyklus, SV-Prüfungen rollierend ab dem tatsächlichen Prüfdatum; je Position intern (Kostenstelle) oder extern (Nachunternehmer) |
-| 3 · Nachweis-Engine | Protokolle per Upload (intern) oder **Nachunternehmer-Portal ohne Login** → Text lesen → automatisch der richtigen Wartungsposition zuordnen → Status „nachgewiesen“. Mängel werden als Folgeaufgaben extrahiert. Unsichere Fälle landen in der **Prüf-Warteschlange** (Human-in-the-Loop) |
+| 3 · Nachweis-Engine | Protokolle per Upload (intern) oder **Nachunternehmer-Portal ohne Login** → Text lesen → automatisch der richtigen Wartungsposition zuordnen → Status „nachgewiesen“. Mängel werden als Folgeaufgaben extrahiert. Unsichere Fälle werden **Prüffälle** mit Begründung (Human-in-the-Loop). Mängel laufen in sieben Stufen bis zur Nachprüfung, Angebote über der Freigabegrenze gibt die Bereichsleitung frei |
 | 4 · Eskalation & Ampel | Ampel je Termin (grün = nachgewiesen, gelb = **jetzt beauftragen**: Vorwarnzeit läuft, noch nicht vergeben, rot = überfällig), Vorwarnzeit standardmäßig 9 Monate, Nachweisquote je Objekt, Eskalationsliste, Vorschau der nächsten 3/6/9/12 Monate, **Northstar**: automatisch zugeordnete Nachweise pro Woche |
+| 5 · Rollen & Berichte (v2) | Eigene Cockpits für **Niederlassungs-, Bereichs- und Objektleitung** mit Zugriffsschutz je Ebene; Monatsbericht und Anlagenblatt als Druckansicht; E-Mail-Erinnerungen (optional per SMTP) |
 
 Bewusst **nicht** enthalten: Beschaffungsstrecke, Auftraggeber-Lesezugang, ERP-/CAFM-Schnittstellen, Mail-Inbox (IMAP).
 
@@ -51,7 +52,7 @@ bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
 
 Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`
 
-> **Update auf v2 (Schema v2):** Eine Datenbank aus v1 wird beim Start mit einer Meldung abgelehnt, weil es keine
+> **Update auf v2 (Schema v3):** Eine ältere Datenbank wird beim Start mit einer Meldung abgelehnt, weil es keine
 > Migrationen gibt. Einmal zurücksetzen (`docker compose down -v`, lokal den Ordner `backend/data` löschen), danach
 > legt der Start Demo-Benutzer und Demo-Daten neu an.
 
@@ -60,16 +61,19 @@ Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`
 Die Beispieldateien liegen in `BeispielProtokolle/`. Neu erzeugen mit `npm run samples`. Die Protokolldaten passen sich dabei
 dem heutigen Datum an.
 
-1. **Übersicht**: Compliance-Score, überfällige Termine, Eskalationsliste, Northstar-Chart.
-2. **Protokoll-Eingang** → Objekt „Bürohaus Mainzer Landstraße“ → alle vier `BeispielProtokolle/protokoll-*` hochladen:
+1. **Übersicht**: Nachweisquote, überfällige Termine, Termine der nächsten 12 Monate, Northstar-Chart.
+2. **Nachweise › Eingang** → Objekt „Bürohaus Mainzer Landstraße“ → alle `BeispielProtokolle/protokoll-*` hochladen:
    - `protokoll-aufzug.pdf` → **automatisch** Pos. 1.1 zugeordnet, die Ampel springt auf grün (*Aha-Moment*)
    - `protokoll-bma-maengel.pdf` → automatisch Pos. 2.1 zugeordnet **und 2 Mängel** als Folgeaufgaben angelegt
-   - `protokoll-rlt-mehrdeutig.txt` → passt auf RLT Nord **und** Süd → **Prüf-Warteschlange** mit Begründung je Vorschlag, per Klick bestätigen
+   - `protokoll-rlt-mehrdeutig.txt` → passt auf RLT Nord **und** Süd → **Prüffall** mit Begründung je Vorschlag, per Klick bestätigen
    - `protokoll-rlt-equipment.txt` → nennt die Equipment-Nr. der RLT Nord → **automatisch** zugeordnet, ohne Positionsnummer
-   - `protokoll-unbekannt.txt` → keine passende Pflicht → Prüf-Warteschlange ohne Vorschlag
+   - `protokoll-unbekannt.txt` → keine passende Pflicht → Prüffall ohne Vorschlag
 3. **Objekt anlegen** → `samples/lv-beispiel.xlsx` (oder `.csv`/`.pdf`) einlesen → Vorschau → übernehmen → Anlagen und Termine (die nächsten 24 Monate) werden automatisch erstellt.
-4. Im Objekt: **Positionen & Disposition** intern/extern umstellen, Nachunternehmer zuweisen.
-5. **Nachunternehmer-Portal**: im Objekt „Öffnen ↗“ → ein Protokoll ohne Login hochladen (z. B. im Inkognito-Fenster). Geplant ist auch eine Schnittstelle, sodass man die Protokolle hier automatisch hochladen kann.
+4. **Anlagen › Leistungen und Vergabe**: intern/extern umstellen, Nachunternehmer zuweisen.
+5. **Mängel**: einen der beiden BMA-Mängel durch die Stufen führen. Mit einer Angebotssumme über 5.000 € wartet er auf die Freigabe der Bereichsleitung.
+6. **Ansicht als › Bereich**: Cockpit, Objekte nach Handlungsbedarf, unter „Entscheidungen“ das Angebot freigeben. **Ansicht als › Niederlassung**: Quote je Bereich, Gewerke-Matrix, Pünktlichkeit der Nachunternehmer.
+7. **Berichte › Monatsbericht** → „Als PDF speichern“.
+8. **Upload-Seite für Betriebe** (Nachweise) → ein Protokoll ohne Login hochladen (z. B. im Inkognito-Fenster): Eingangsnummer und Check der Pflichtangaben. Geplant ist auch eine Schnittstelle, sodass man die Protokolle hier automatisch hochladen kann.
 
 
 ---
@@ -97,7 +101,7 @@ steht im Bericht (+0,6)“). Das entspricht der „Konfidenzschwelle als Produkt
 **Vorwarnzeit:** zuerst die der Anlage bzw. Leistung, sonst die persönliche Einstellung, sonst 9 Monate. Bei kürzerem
 Turnus beginnt die Warnung mit der letzten planmäßigen Durchführung. Vergebene Leistungen werden nie gelb.
 
-Tests (ohne Datenbank, ohne KI-Schlüssel): `npm test`
+Tests (ohne KI-Schlüssel; Zugriff und Erinnerungen gegen eine eigene Datenbank im Temp-Ordner): `npm test`
 
 ---
 
@@ -118,12 +122,12 @@ Integration Prototyp/
 ├── backend/
 │   ├── controller/
 │   │   ├── app.js               Einstieg, Router, Seed beim ersten Start
-│   │   ├── routes/              auth, dashboard, objekte, lv, positionen, protokolle, nachunternehmer, portal
-│   │   ├── middleware/          session, authMiddleware (requireAuth)
-│   │   └── lib/                 lvParser, matcher, fachbegriffe, plan (Ampel/Vorschau/Quote), slug, claude, textExtract, upload
+│   │   ├── routes/              auth, adressen, cockpit, objekte, anlagen, lv, protokolle, maengel, berichte, portal, …
+│   │   ├── middleware/          session, authMiddleware (requireAuth), zugriff (Sicht je Rolle)
+│   │   └── lib/                 lvParser, matcher, fachbegriffe, plan (Ampel/Vorschau/Quote), kennzahlen (Cockpits), mangelStatus, pflichtangaben, mail, slug, claude, textExtract, upload
 │   ├── model/                   schema.sql, database.js (Queries), *Model.js (Geschäftslogik)
 │   ├── scripts/                 seed.js, demo-daten.js, make-samples.js
-│   └── test/                    node --test: Fristenlogik, Matcher, Anlagen-Gruppierung
+│   └── test/                    node --test: Fristen, Matcher, LV, Kennzahlen, Mängel, Zugriff, Pflichtangaben, Erinnerungen
 └── frontend/
     ├── nginx.conf   Dockerfile
     └── src/  App.jsx  api.js  components/  pages/
@@ -137,7 +141,9 @@ Integration Prototyp/
 | `SESSION_SECRET` | ✓ | Geheimnis für Session-Cookies |
 | `DB_PATH` | ✓ | SQLite-Datei (Container: `/app/data/proofm.db`) |
 | `UPLOAD_DIR` | ✓ | Ablage für LVs/Protokolle (Container: `/app/data/uploads`) |
-| `DEMO_EMAIL` / `DEMO_PASSWORT` | ✓ | Demo-Zugang, wird beim ersten Start angelegt |
+| `DEMO_EMAIL` / `DEMO_PASSWORT` | ✓ | Demo-Zugang mit allen drei Rollen, wird beim ersten Start angelegt |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_VON` | – | E-Mail-Erinnerungen; ohne `SMTP_HOST` stehen sie nur im Log |
+| `BASIS_URL` | – | Öffentliche Adresse für Links in E-Mails (Standard `http://localhost:8080`) |
 
 ### API (Auszug)
 
@@ -151,15 +157,20 @@ Integration Prototyp/
 | POST | `/api/objekte/:id/lv/:lvId/uebernehmen` | Positionen speichern + Termine erzeugen |
 | PATCH | `/api/positionen/:id` | Disposition intern/extern |
 | POST | `/api/objekte/:id/protokolle` | Protokolle hochladen → Zuordnung |
-| GET | `/api/protokolle?zuordnung=pruefen` | Prüf-Warteschlange |
+| GET | `/api/protokolle?zuordnung=pruefen` | Prüffälle |
 | POST | `/api/protokolle/:id/bestaetigen` · `/aufheben` | Human-in-the-Loop |
-| GET/PATCH | `/api/maengel` | Folgeaufgaben |
+| GET/PATCH | `/api/maengel` · `/api/maengel/:id` | Mängel, Statuswechsel nur entlang der Kette |
+| POST | `/api/maengel/:id/freigeben` | Angebot über der Freigabegrenze freigeben (nur Leitung) |
+| POST | `/api/ansicht` | „Ansicht als“: eigene Rolle wechseln |
+| GET | `/api/cockpit?einheitId=2` · `/api/kennzahlen/verlauf` · `/api/kennzahlen/gewerke` | Cockpits der Leitung |
+| GET | `/api/berichte/monat?objektId=1&monat=2026-11` | Monatsbericht |
 | GET/POST | `/api/portal/:token` · `/api/portal/:token/upload` | Nachunternehmer-Portal (ohne Login) |
 
 ## Bekannte Grenzen des Prototyps
 
-- Ein Benutzer; die Rollen und Ebenen (Niederlassung › Bereich › Objekt) stehen im Datenmodell, Zugriffsregeln und Cockpits folgen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
+- Ein Demo-Benutzer mit drei Rollen; weitere Benutzer und Rollen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
 - Termine reichen 24 Monate ab Planstart; liegt die nächste Frist dahinter (z. B. SV-Prüfung alle 36 Monate), wird sie trotzdem angelegt.
-- Die persönliche Vorwarnzeit wird schon berücksichtigt, ist aber noch nicht in der Oberfläche einstellbar.
+- Die Demo hat nur zwei Objekte, die Cockpits zeigen deshalb noch wenig. Der Upload-Link gilt je Objekt, nicht je Firma.
+- Eine Unterschrift als Bild im PDF erkennt die Textsuche nicht. PROOFM meldet dann „nicht gefunden“, lehnt den Bericht aber nicht ab.
 - Kein HTTPS. Für den Betrieb hinter einem Reverse-Proxy `cookie.secure` in `middleware/session.js` aktivieren.
 

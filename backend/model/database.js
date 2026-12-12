@@ -452,7 +452,8 @@ export const updateProtokollZuordnung = (id, { terminId, konfidenz, zuordnung, v
 
 const PROTOKOLL_SELECT = `
   SELECT pr.id, pr.nummer, pr.objekt_id, pr.dateiname, pr.mimetype, pr.quelle, pr.absender, pr.eingegangen_am,
-         pr.durchfuehrung_am, pr.termin_id, pr.konfidenz, pr.zuordnung, pr.vorschlaege, pr.methode,
+         pr.durchfuehrung_am, pr.termin_id, pr.konfidenz, pr.zuordnung, pr.vorschlaege, pr.methode, pr.pflichtangaben,
+         (SELECT json_group_array(json_object('id', an.id, 'dateiname', an.dateiname)) FROM protokoll_anhaenge an WHERE an.protokoll_id = pr.id) AS anhaenge,
          o.name AS objekt_name, t.faellig_am, p.pos_nr, p.art, a.bezeichnung AS anlage, a.id AS anlage_id, a.slug AS anlage_slug
   FROM protokolle pr
   JOIN objekte o ON o.id = pr.objekt_id
@@ -476,6 +477,25 @@ export const getProtokolle = ({ objektId, objektIds = null, zuordnung } = {}) =>
 };
 
 export const getProtokollById = (id) => db.prepare(`SELECT * FROM protokolle WHERE id = ?`).get(id);
+
+export const updatePflichtangaben = (id, pflichtangaben) =>
+  db.prepare(`UPDATE protokolle SET pflichtangaben = ? WHERE id = ?`).run(JSON.stringify(pflichtangaben), id).changes;
+
+// Upload-Seite: ein früherer Upload desselben Objekts, zu dem eine Seite nachgereicht wird
+export const getPortalProtokoll = (objektId, nummer) =>
+  db.prepare(`SELECT * FROM protokolle WHERE objekt_id = ? AND nummer = ? AND quelle = 'portal'`).get(objektId, nummer);
+
+export const insertAnhang = ({ protokollId, dateiname, pfad, mimetype }) =>
+  db.prepare(`INSERT INTO protokoll_anhaenge (protokoll_id, dateiname, pfad, mimetype) VALUES (?, ?, ?, ?)`).run(protokollId, dateiname, pfad, mimetype ?? null)
+    .lastInsertRowid;
+
+export const getAnhaenge = (protokollId) =>
+  db.prepare(`SELECT id, dateiname, pfad, mimetype, eingegangen_am FROM protokoll_anhaenge WHERE protokoll_id = ? ORDER BY id`).all(protokollId);
+
+export const getAnhangById = (id) =>
+  db
+    .prepare(`SELECT an.*, pr.objekt_id FROM protokoll_anhaenge an JOIN protokolle pr ON pr.id = an.protokoll_id WHERE an.id = ?`)
+    .get(id);
 
 export const deleteProtokoll = (id) => db.prepare(`DELETE FROM protokolle WHERE id = ?`).run(id).changes;
 
@@ -501,7 +521,7 @@ export const getZuordnungsStatistik = (objektIds = null) =>
 export const getPortalStatistik = (objektIds = null) =>
   db
     .prepare(
-      `SELECT n.firma, COUNT(*) AS berichte, COUNT(pr.pflichtangaben) AS geprueft,
+      `SELECT n.firma, COUNT(*) AS berichte, COUNT(json_extract(pr.pflichtangaben, '$.vollstaendig')) AS geprueft,
               SUM(CASE WHEN json_extract(pr.pflichtangaben, '$.vollstaendig') = 0 THEN 1 ELSE 0 END) AS mit_luecken
        FROM protokolle pr
        JOIN termine t ON t.protokoll_id = pr.id

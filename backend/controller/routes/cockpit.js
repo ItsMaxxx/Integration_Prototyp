@@ -4,6 +4,7 @@ import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { mitSicht, requireEinheit } from "../middleware/zugriff.js";
 import * as cockpitModel from "../../model/cockpitModel.js";
+import * as erinnerungModel from "../../model/erinnerungModel.js";
 import * as zugriffModel from "../../model/zugriffModel.js";
 import * as db from "../../model/database.js";
 
@@ -118,7 +119,7 @@ router.post("/api/erinnerungen", requireAuth, (req, res) => {
   const objektId = terminId ? zugriffModel.objektVon("termin", terminId) : zugriffModel.objektVon("protokoll", protokollId);
   if (objektId === undefined) return res.status(404).json({ success: false, message: "Nicht gefunden." });
   if (!zugriffModel.sichtbareObjekte(user).includes(objektId)) return res.status(403).json({ success: false, message: "Dafür haben Sie keinen Zugriff." });
-  const result = cockpitModel.erinnere({ terminId, protokollId }, objektId, user.id);
+  const result = erinnerungModel.erinnere({ terminId, protokollId }, objektId, user);
   res.status(result.success ? 200 : 400).json(result);
 });
 

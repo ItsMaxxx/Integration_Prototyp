@@ -235,16 +235,6 @@ export function entscheidungen(objektIds) {
   return [...freigaben, ...sv.sort((a, b) => b.tage - a.tage), ...prueffaelle.sort((a, b) => b.tage - a.tage)];
 }
 
-// Leitung erinnert die Objektleitung an einen Termin oder Prüffall. Sie sieht den Hinweis in ihrer Übersicht.
-export function erinnere({ terminId, protokollId }, objektId, vonId) {
-  const objekt = db.getObjektById(objektId);
-  const erledigt = terminId ? db.getTerminById(terminId).status !== "offen" : db.getProtokollById(protokollId).zuordnung !== "pruefen";
-  if (erledigt) return { success: false, message: "Der Fall ist schon erledigt." };
-  if (!objekt.objektleitung_id) return { success: false, message: `${objekt.name} hat noch keine Objektleitung.` };
-  db.insertErinnerung({ art: "leitung", empfaengerId: objekt.objektleitung_id, vonId, terminId, protokollId });
-  return { success: true, message: `Erinnerung an ${objekt.objektleitung_name} gesendet.` };
-}
-
 // Einheiten-Baum mit Quote und Stand je Knoten (nur sichtbare Einheiten)
 export function baum(sichtbar) {
   const einheiten = db.getAlleEinheiten();

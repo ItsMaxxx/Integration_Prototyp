@@ -4,6 +4,7 @@ import { styleText } from "node:util";
 import * as db from "./database.js";
 import { extrahiereText } from "../controller/lib/textExtract.js";
 import { analysiereText, ordneZu, findeMaengel, AUTO_SCHWELLE } from "../controller/lib/matcher.js";
+import { ergaenze, pruefePflichtangaben } from "../controller/lib/pflichtangaben.js";
 import * as claude from "../controller/lib/claude.js";
 import { heuteIso } from "../controller/lib/plan.js";
 import { planeFolgetermine } from "./planModel.js";
@@ -54,6 +55,7 @@ export async function verarbeite({ objektId, datei, quelle, absender }) {
         durchfuehrungAm: ergebnis.durchfuehrungAm,
         methode: ergebnis.methode,
       });
+      db.updatePflichtangaben(protokollId, pruefePflichtangaben(text, { datum: ergebnis.durchfuehrungAm, ki }));
       const positionId = ergebnis.terminId ? db.getTerminById(ergebnis.terminId)?.position_id : null;
       if (ergebnis.zuordnung === "auto") {
         db.setTerminNachgewiesen(ergebnis.terminId, protokollId, ergebnis.durchfuehrungAm || heuteIso());
@@ -77,6 +79,24 @@ export async function verarbeite({ objektId, datei, quelle, absender }) {
   } catch (err) {
     console.error(styleText("red", "Fehler in protokollModel.verarbeite: " + err.message));
     return { success: false, message: "Protokoll konnte nicht verarbeitet werden: " + err.message };
+  }
+}
+
+// Upload-Seite: fehlende Seite zu einem früheren Upload nachreichen. Der Bericht und seine Zuordnung bleiben unverändert.
+export async function reicheNach(protokoll, datei) {
+  try {
+    const text = await extrahiereText(datei.path);
+    const neu = pruefePflichtangaben(text, { datum: analysiereText(text).datum });
+    const { pflichtangaben } = mitJson(protokoll);
+    const ergaenzt = pflichtangaben ? ergaenze(pflichtangaben, neu) : neu;
+    db.transaction(() => {
+      db.insertAnhang({ protokollId: protokoll.id, dateiname: datei.originalname, pfad: datei.path, mimetype: datei.mimetype });
+      db.updatePflichtangaben(protokoll.id, ergaenzt);
+    });
+    return { success: true, pflichtangaben: ergaenzt };
+  } catch (err) {
+    console.error(styleText("red", "Fehler in protokollModel.reicheNach: " + err.message));
+    return { success: false, message: "Die Seite konnte nicht gespeichert werden." };
   }
 }
 
@@ -160,18 +180,20 @@ export function detail(protokollId) {
   if (!zeile) return null;
   const roh = db.getProtokollById(protokollId);
   return {
-    ...mitVorschlaege(zeile),
+    ...mitJson(zeile),
     text: String(roh.text || "").slice(0, 4000),
     termine: db.getTermineByProtokoll(protokollId).map((t) => ({ id: t.id, pos_nr: t.pos_nr, anlage: t.anlage, art: t.art, faellig_am: t.faellig_am })),
   };
 }
 
-export function mitVorschlaege(p) {
-  let vorschlaege = [];
-  try {
-    vorschlaege = p.vorschlaege ? JSON.parse(p.vorschlaege) : [];
-  } catch {
-    vorschlaege = [];
-  }
-  return { ...p, vorschlaege };
+// JSON-Spalten auspacken; unlesbare Werte gelten als leer
+export function mitJson(p) {
+  const lies = (wert, leer) => {
+    try {
+      return wert ? JSON.parse(wert) : leer;
+    } catch {
+      return leer;
+    }
+  };
+  return { ...p, vorschlaege: lies(p.vorschlaege, []), pflichtangaben: lies(p.pflichtangaben, null), anhaenge: lies(p.anhaenge, []) };
 }

@@ -33,14 +33,30 @@ router.post(
       return res.status(400).json({ success: false, message: "Keine Dateien hochgeladen." });
     }
     const absender = String(req.body?.absender || "").slice(0, 120) || null;
-    let ok = 0;
+    // Der Betrieb bekommt je Datei eine Eingangsnummer und den Check der Pflichtangaben, aber keine Zuordnung,
+    // Fristen oder Positionen: Der Link gilt für das ganze Objekt, also für alle beauftragten Firmen.
+    const ergebnisse = [];
     for (const datei of req.files) {
       const r = await protokollModel.verarbeite({ objektId: objekt.id, datei, quelle: "portal", absender });
-      if (r.success) ok++;
+      ergebnisse.push(
+        r.success
+          ? { success: true, dateiname: datei.originalname, eingangsnummer: r.protokoll.nummer, eingegangenAm: r.protokoll.eingegangen_am, pflichtangaben: r.protokoll.pflichtangaben }
+          : { success: false, dateiname: datei.originalname, message: "Die Datei konnte nicht gelesen werden. Bitte erneut versuchen." },
+      );
     }
-    // Dem Nachunternehmer nur den Eingang bestätigen, keine internen Zuordnungsdetails
-    res.json({ success: ok > 0, message: `${ok} von ${req.files.length} Datei(en) erfolgreich übermittelt.` });
+    const ok = ergebnisse.filter((e) => e.success).length;
+    res.json({ success: ok > 0, message: `${ok} von ${req.files.length} Datei(en) eingegangen.`, ergebnisse });
   },
 );
+
+// Fehlende Seite zu einem eigenen Upload nachreichen (Eingangsnummer + Link des Objekts)
+router.post("/api/portal/:token/nachreichen/:nummer", portalLimiter, handleUpload(protokollUpload.single("datei")), async (req, res) => {
+  const objekt = db.getObjektByPortalToken(req.params.token);
+  const protokoll = objekt && db.getPortalProtokoll(objekt.id, req.params.nummer);
+  if (!protokoll) return res.status(404).json({ success: false, message: "Zu dieser Eingangsnummer gibt es keinen Bericht." });
+  if (!req.file) return res.status(400).json({ success: false, message: "Keine Datei hochgeladen." });
+  const result = await protokollModel.reicheNach(protokoll, req.file);
+  res.status(result.success ? 200 : 500).json(result);
+});
 
 export default router;

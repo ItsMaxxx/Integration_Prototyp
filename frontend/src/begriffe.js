@@ -69,6 +69,14 @@ export const MANGEL_STUFEN = [
 ]
 export const mangelStatusText = (status) => (status === 'nachpruefung' ? 'abgeschlossen' : Object.fromEntries(MANGEL_STUFEN)[status])
 
+// Pflichtangaben eines Berichts, die fehlen. null = Bericht nicht lesbar, also keine Aussage
+export function fehlendeAngaben(p) {
+  if (!p || p.vollstaendig === null) return null
+  return [['pruefer', 'Prüfer'], ['datum', 'Prüfdatum'], ['unterschrift', 'Unterschrift'], ['messgeraet', 'Messgerät mit Kalibrierung']]
+    .filter(([k]) => !p[k].ok)
+    .map(([, name]) => name)
+}
+
 export const AMPEL = { gruen: 'nachgewiesen', gelb: 'jetzt beauftragen', rot: 'überfällig', grau: 'geplant' }
 
 export const ART = { wartung: 'Wartung', sv_pruefung: 'SV-Prüfung', sonstiges: 'Sonstige Leistung' }

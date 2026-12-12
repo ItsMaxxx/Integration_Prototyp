@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/authMiddleware.js";
 import { mitSicht } from "../middleware/zugriff.js";
 import * as einstellungenModel from "../../model/einstellungenModel.js";
 import * as db from "../../model/database.js";
+import * as mail from "../lib/mail.js";
 import { mitAmpel } from "../lib/plan.js";
 
 const router = express.Router();
@@ -15,6 +16,7 @@ router.get("/api/einstellungen", requireAuth, (req, res) => {
     success: true,
     einstellungen: einstellungenModel.lesen(req.session.user.id, `${einstellungenModel.heimFuer(req.session.user)}/uebersicht`),
     benachrichtigungen: einstellungenModel.BENACHRICHTIGUNGEN,
+    mailAktiv: mail.istAktiv(),
   });
 });
 

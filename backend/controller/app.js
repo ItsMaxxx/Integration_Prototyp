@@ -38,6 +38,8 @@ const { default: berichteRouter } = await import("./routes/berichte.js");
 const { seedDemoBenutzer, seedDemoRollen } = await import("../model/authModel.js");
 const { seedDemo } = await import("../scripts/seed.js");
 const claude = await import("./lib/claude.js");
+const mail = await import("./lib/mail.js");
+const { starteJob } = await import("../model/erinnerungModel.js");
 
 // Beim ersten Start: Demo-Benutzer + Demo-Objekte anlegen
 seedDemoBenutzer();
@@ -93,6 +95,8 @@ const server = app.listen(port, () => {
         : "Kein ANTHROPIC_API_KEY – LV-Extraktion und Matching laufen regelbasiert.",
     ),
   );
+  if (!mail.istAktiv()) console.log(styleText("yellow", "Kein SMTP_HOST – E-Mail-Erinnerungen stehen nur im Log."));
+  starteJob();
 });
 
 server.on("error", (err) => {

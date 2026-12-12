@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, datum } from '../api'
 import { baueAdresse, mitSicht } from '../lib/adresse'
-import { ART, BEGRIFFE, passtText } from '../begriffe'
+import { ART, BEGRIFFE, fehlendeAngaben, passtText } from '../begriffe'
 
 // Nachweise › Prüffälle: Berichte, bei denen PROOFM sich nicht sicher ist. Jeder Fall hat eine eigene Adresse (…/prueffaelle/PR-2026-0184).
 export default function Prueffaelle({ kontext }) {
@@ -109,6 +109,8 @@ function Fall({ kennung, kontext, onEntschieden, naechster }) {
         <div>
           <h2>{fall.dateiname}</h2>
           <div className="leise">{fall.nummer} · eingegangen {datum(fall.eingegangen_am)} · durchgeführt {datum(fall.durchfuehrung_am)}</div>
+          {fehlendeAngaben(fall.pflichtangaben)?.length > 0 && <div className="leise">Im Bericht nicht gefunden: {fehlendeAngaben(fall.pflichtangaben).join(', ')}</div>}
+          {fall.anhaenge?.map((a) => <div key={a.id} className="leise">Nachgereicht: <a href={`/api/anhaenge/${a.id}/datei`} target="_blank" rel="noreferrer">{a.dateiname}</a></div>)}
         </div>
         <a className="btn btn--klein" href={`/api/protokolle/${fall.id}/datei`} target="_blank" rel="noreferrer">Bericht vollständig öffnen ↗</a>
       </div>

@@ -14,7 +14,7 @@ const router = express.Router();
 router.get("/api/protokolle", requireAuth, mitSicht, (req, res) => {
   const protokolle = db
     .getProtokolle({ objektIds: req.objektIds, zuordnung: req.query.zuordnung || null })
-    .map(protokollModel.mitVorschlaege);
+    .map(protokollModel.mitJson);
   res.json({ success: true, protokolle });
 });
 
@@ -58,6 +58,15 @@ router.get("/api/protokolle/:id/datei", requireAuth, requireZugriff("protokoll")
   res.sendFile(protokoll.pfad);
 });
 
+// API-Endpunkt: nachgereichte Seite anzeigen
+router.get("/api/anhaenge/:id/datei", requireAuth, requireZugriff("anhang"), (req, res) => {
+  const anhang = db.getAnhangById(Number(req.params.id));
+  if (!fs.existsSync(anhang.pfad)) return res.status(404).json({ success: false, message: "Datei nicht gefunden." });
+  res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(anhang.dateiname)}`);
+  if (anhang.mimetype) res.type(anhang.mimetype);
+  res.sendFile(anhang.pfad);
+});
+
 // API-Endpunkt: Zuordnung bestätigen/korrigieren (Human-in-the-Loop)
 router.post("/api/protokolle/:id/bestaetigen", requireAuth, requireZugriff("protokoll"), (req, res) => {
   // terminId (ein Termin) oder terminIds (ein Bericht für mehrere Anlagen)
@@ -78,9 +87,10 @@ router.delete("/api/protokolle/:id", requireAuth, requireZugriff("protokoll"), (
   const id = Number(req.params.id);
   const protokoll = db.getProtokollById(id);
   if (!protokoll) return res.status(404).json({ success: false, message: "Protokoll nicht gefunden." });
+  const dateien = [protokoll.pfad, ...db.getAnhaenge(id).map((a) => a.pfad)];
   protokollModel.aufheben(id);
   db.deleteProtokoll(id);
-  fs.rm(protokoll.pfad, { force: true }, () => {});
+  dateien.forEach((pfad) => fs.rm(pfad, { force: true }, () => {}));
   res.json({ success: true });
 });
 

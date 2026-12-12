@@ -33,3 +33,15 @@
   color: #062016;
   font-size: 0.85rem;
 }
+
+/* Bestätigung je Datei */
+.eingangsbeleg { border: 1px solid var(--karte-rand); border-radius: 10px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.eingangsbeleg dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0; font-size: 0.92rem; }
+.eingangsbeleg dt { color: var(--text-leise); }
+.eingangsbeleg dd { margin: 0; overflow-wrap: anywhere; }
+.eingangsbeleg p, .eingangsbeleg .meldung { margin: 0; }
+.eingangsbeleg__angaben { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.92rem; }
+.eingangsbeleg__angaben li { display: grid; grid-template-columns: 1.2rem minmax(120px, auto) 1fr; gap: 0.4rem; }
+.eingangsbeleg__angaben li > span:first-child { color: var(--gruen); font-weight: 700; }
+.eingangsbeleg__angaben li > span:last-child { color: var(--text-leise); text-align: right; overflow-wrap: anywhere; }
+.eingangsbeleg__fehlt > span:first-child, .eingangsbeleg__fehlt > span:last-child { color: var(--gelb) !important; }

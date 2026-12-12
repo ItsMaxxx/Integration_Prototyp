@@ -37,7 +37,7 @@ export default function Einstellungen({ kontext }) {
         </div>
       </div>
       {kontext.unterseite === 'vorwarnzeit' && <Vorwarnzeit {...props} />}
-      {kontext.unterseite === 'benachrichtigungen' && <Benachrichtigungen {...props} texte={daten.benachrichtigungen} />}
+      {kontext.unterseite === 'benachrichtigungen' && <Benachrichtigungen {...props} texte={daten.benachrichtigungen} mailAktiv={daten.mailAktiv} />}
       {kontext.unterseite === 'startseite' && !hauptrolle && (
         <section className="karte einstellungen__karte">
           <p>Nach „Ansicht als“ öffnet PROOFM immer die Übersicht der gewählten Ebene. Ihre Startseite gilt nach der Anmeldung und damit für Ihre erste Rolle. Wechseln Sie dorthin, um sie zu ändern.</p>
@@ -131,12 +131,12 @@ function Vorwarnzeit({ e, speichern, meldung, setMeldung }) {
   )
 }
 
-function Benachrichtigungen({ e, texte, speichern, meldung }) {
+function Benachrichtigungen({ e, texte, mailAktiv, speichern, meldung }) {
   const [werte, setWerte] = useState(e.benachrichtigungen)
   return (
     <section className="karte einstellungen__karte">
       <h2>Benachrichtigungen</h2>
-      <p className="leise">PROOFM merkt sich Ihre Auswahl. E-Mails werden verschickt, sobald der Mailversand eingerichtet ist.</p>
+      <p className="leise">{mailAktiv ? 'PROOFM schickt die E-Mails stündlich an Ihre Anmeldeadresse, jede Erinnerung genau einmal.' : 'PROOFM merkt sich Ihre Auswahl. E-Mails werden verschickt, sobald der Mailversand eingerichtet ist (SMTP_HOST).'}</p>
       {Object.entries(texte).map(([k, b]) => (
         <label key={k} className="einstellungen__check einstellungen__check--block">
           <input type="checkbox" checked={werte[k]} onChange={(ev) => setWerte({ ...werte, [k]: ev.target.checked })} />

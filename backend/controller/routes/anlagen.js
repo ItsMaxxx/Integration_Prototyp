@@ -23,7 +23,7 @@ router.get("/api/anlagen/:id", requireAuth, requireZugriff("anlage"), (req, res)
   const nachweise = db
     .getProtokolle({ objektId: anlage.objekt_id })
     .filter((p) => p.anlage_id === anlage.id)
-    .map(({ vorschlaege, ...p }) => p);
+    .map(({ vorschlaege, pflichtangaben, anhaenge, ...p }) => p);
   const maengel = db.getMaengel({ objektId: anlage.objekt_id }).filter((m) => m.anlage_id === anlage.id);
   res.json({ success: true, anlage: { ...anlage, leistungen, nachweise, maengel } });
 });

@@ -114,6 +114,9 @@ const ProtokollSchema = z.object({
   konfidenz: z.number(),
   durchfuehrung_am: z.string().nullable(),
   maengel: z.array(z.string()),
+  pruefer: z.string().nullable(),
+  unterschrift_vorhanden: z.boolean(),
+  messgeraet: z.string().nullable(),
   begruendung: z.string(),
 });
 
@@ -141,7 +144,9 @@ export async function analysiereProtokoll({ dateipfad, text, kandidaten }) {
         "Anlage sind verschiedene Pflichten; eine im Protokoll genannte Equipment-Nr. ist das sicherste Merkmal), und bei mehreren Terminen derselben " +
         "Position der, dessen Frist am besten zum Durchführungsdatum passt. Ist keine Zuordnung belastbar, gib termin_id=null. " +
         "konfidenz zwischen 0 und 1 – nur ≥ 0.8, wenn Anlage und Leistung eindeutig übereinstimmen. " +
-        "durchfuehrung_am im Format YYYY-MM-DD. maengel: jeder im Protokoll festgestellte Mangel als kurzer Satz (leer, wenn keine).",
+        "durchfuehrung_am im Format YYYY-MM-DD. maengel: jeder im Protokoll festgestellte Mangel als kurzer Satz (leer, wenn keine). " +
+        "pruefer: Name der prüfenden Person oder null. unterschrift_vorhanden: true nur, wenn eine Unterschrift erkennbar oder im Text vermerkt ist. " +
+        "messgeraet: verwendetes Messgerät mit Kalibrierdatum, wie im Protokoll genannt, sonst null.",
     });
     const ergebnis = await frage({
       system: "Du prüfst Wartungsprotokolle im technischen Facility Management und ordnest sie Wartungspflichten zu.",

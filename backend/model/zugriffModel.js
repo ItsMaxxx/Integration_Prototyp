@@ -43,6 +43,7 @@ const OBJEKT_VON = {
   position: (id) => db.getPositionById(id)?.objekt_id,
   termin: (id) => db.getTerminById(id)?.objekt_id,
   protokoll: (id) => db.getProtokollById(id)?.objekt_id,
+  anhang: (id) => db.getAnhangById(id)?.objekt_id,
   mangel: (id) => db.getMangelById(id)?.objekt_id,
 };
 export const objektVon = (typ, id) => OBJEKT_VON[typ](id);

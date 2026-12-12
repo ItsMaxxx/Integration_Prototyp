@@ -141,8 +141,17 @@ CREATE TABLE IF NOT EXISTS protokolle (
     zuordnung        TEXT NOT NULL DEFAULT 'offen' CHECK (zuordnung IN ('auto', 'pruefen', 'manuell', 'offen')),
     vorschlaege      TEXT,                       -- JSON: Top-3-Kandidaten mit Begründung für die Prüffälle
     methode          TEXT,                       -- 'regel' oder 'claude'
-    pflichtangaben   TEXT,                       -- JSON: Prüfer, Datum, Unterschrift, Messgerät (Portal v2)
-    eingangsnummer   TEXT                        -- Bestätigung für den Betrieb (Portal v2)
+    pflichtangaben   TEXT                        -- JSON: Prüfer, Datum, Unterschrift, Messgerät (lib/pflichtangaben.js)
+);
+
+-- Nachgereichte Seiten zu einem Bericht, z. B. die unterschriebene letzte Seite
+CREATE TABLE IF NOT EXISTS protokoll_anhaenge (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    protokoll_id   INTEGER NOT NULL REFERENCES protokolle(id) ON DELETE CASCADE,
+    dateiname      TEXT NOT NULL,
+    pfad           TEXT NOT NULL,
+    mimetype       TEXT,
+    eingegangen_am TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 -- Statuskette eines Mangels (siehe controller/lib/mangelStatus.js); „nachpruefung“ = Nachprüfung bestanden, abgeschlossen
@@ -197,5 +206,6 @@ CREATE INDEX IF NOT EXISTS idx_positionen_objekt ON positionen(objekt_id);
 CREATE INDEX IF NOT EXISTS idx_positionen_anlage ON positionen(anlage_id);
 CREATE INDEX IF NOT EXISTS idx_termine_position ON termine(position_id);
 CREATE INDEX IF NOT EXISTS idx_protokolle_objekt ON protokolle(objekt_id);
+CREATE INDEX IF NOT EXISTS idx_anhaenge_protokoll ON protokoll_anhaenge(protokoll_id);
 
 PRAGMA user_version = 3;

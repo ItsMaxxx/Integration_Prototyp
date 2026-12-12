@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, datum } from '../api'
 import { baueAdresse, mitSicht } from '../lib/adresse'
-import { ART } from '../begriffe'
+import { ART, fehlendeAngaben } from '../begriffe'
 import ZuordnungChip from './ZuordnungChip'
 import './ProtokollTabelle.css'
 
@@ -50,6 +50,7 @@ export default function ProtokollTabelle({ sicht, objektId, basis, grenze, neuLa
                 <td>
                   <a href={`/api/protokolle/${p.id}/datei`} target="_blank" rel="noreferrer">{p.dateiname}</a>
                   <div className="leise">{p.nummer} · durchgeführt {datum(p.durchfuehrung_am)}</div>
+                  {p.anhaenge?.map((a) => <div key={a.id} className="leise">+ nachgereicht: <a href={`/api/anhaenge/${a.id}/datei`} target="_blank" rel="noreferrer">{a.dateiname}</a></div>)}
                 </td>
                 {!objektId && <td className="leise">{p.objekt_name}</td>}
                 <td>
@@ -64,7 +65,11 @@ export default function ProtokollTabelle({ sicht, objektId, basis, grenze, neuLa
                     '–'
                   )}
                 </td>
-                <td><ZuordnungChip zuordnung={p.zuordnung} /></td>
+                <td>
+                  <ZuordnungChip zuordnung={p.zuordnung} />
+                  {/* Nur bei Uploads der Betriebe: Dort lässt sich die Angabe nachfordern */}
+                  {p.quelle === 'portal' && fehlendeAngaben(p.pflichtangaben)?.length > 0 && <div className="leise">nicht gefunden: {fehlendeAngaben(p.pflichtangaben).join(', ')}</div>}
+                </td>
                 <td className="protokolltabelle__aktionen">
                   {p.zuordnung === 'pruefen' && (
                     <Link className="btn btn--klein btn--primaer" to={baueAdresse(basis, 'nachweise', 'prueffaelle', p.nummer)}>Jetzt prüfen</Link>

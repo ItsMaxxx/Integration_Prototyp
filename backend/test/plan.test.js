@@ -45,6 +45,12 @@ test("eine eigene Vorwarnzeit der Anlage hat Vorrang vor der Person", () => {
   assert.equal(ampel(t, "2027-11-01", 9), "gelb");
 });
 
+test("eine kürzere persönliche Vorwarnzeit für Wartungen gilt nur für Wartungen", () => {
+  const vorwarnung = { standard: 9, wartung: 2 };
+  assert.equal(warnBeginn(svPruefung(), vorwarnung), "2027-03-31");
+  assert.equal(warnBeginn(svPruefung({ art: "wartung" }), vorwarnung), "2027-10-31");
+});
+
 test("vergebene Leistungen werden nie gelb, nur rot nach der Frist", () => {
   for (const vergabe of [{ nachunternehmer_id: 3 }, { kostenstelle: "KST 4711" }]) {
     const t = svPruefung(vergabe);

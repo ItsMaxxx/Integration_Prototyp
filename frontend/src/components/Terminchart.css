@@ -1,0 +1,61 @@
+.terminchart { display: flex; flex-direction: column; gap: 0.5rem; }
+.terminchart__legende { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.85rem; color: #c4d3e0; }
+.terminchart__legende > span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.terminchart__farbe { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; }
+.terminchart__farbe--beauftragt { background: var(--gruen); }
+/* Schraffur als zweites Merkmal neben der Farbe (Grün und Gelb sind bei Rot-Grün-Schwäche ähnlich) */
+.terminchart__farbe--jetzt {
+  background: repeating-linear-gradient(45deg, var(--gelb) 0 4px, #c99a2e 4px 6px);
+}
+.terminchart__farbe--spaeter { background: #5b7690; }
+
+.terminchart__flaeche { position: relative; height: 220px; margin: 1.6rem 0.25rem 0 2.2rem; }
+.terminchart__gitter { position: absolute; left: 0; right: 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.terminchart__gitter--null { border-top-color: rgba(255, 255, 255, 0.2); }
+.terminchart__gitter span {
+  position: absolute;
+  left: -2.2rem;
+  width: 1.8rem;
+  text-align: right;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  color: var(--text-leise);
+}
+.terminchart__marke {
+  position: absolute;
+  top: -1.4rem;
+  bottom: 0;
+  border-left: 2px dashed rgba(245, 196, 81, 0.7);
+  pointer-events: none;
+}
+.terminchart__marke span { position: absolute; top: -0.1rem; left: 0.4rem; font-size: 0.75rem; color: #f5d68a; white-space: nowrap; }
+.terminchart__saeulen { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 8px; }
+.terminchart__spalte {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.terminchart__spalte--hover { background: rgba(255, 255, 255, 0.05); }
+.terminchart__segment { width: 100%; }
+.terminchart__segment--oben { border-radius: 4px 4px 0 0; }
+.terminchart__tooltip {
+  position: absolute;
+  top: -0.5rem;
+  transform: translate(-50%, -100%);
+  background: #071a28;
+  border: 1px solid #2a4458;
+  border-radius: 8px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+  line-height: 1.5;
+}
+.terminchart__achse { display: flex; gap: 8px; margin: 0 0.25rem 0 2.2rem; }
+.terminchart__achse span { flex: 1; text-align: center; font-size: 0.75rem; color: var(--text-leise); }

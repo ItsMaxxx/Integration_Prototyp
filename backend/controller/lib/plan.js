@@ -83,15 +83,23 @@ export function istVergeben(termin) {
   return Boolean(termin.nachunternehmer_id || termin.nachunternehmer_firma || termin.kostenstelle);
 }
 
+// Persönliche Vorwarnzeit: eine Zahl (Monate) oder { standard, wartung } mit optional kürzerer Zeit für Wartungen
+export function monateFuer(termin, vorwarnung = VORWARNUNG_STANDARD_MONATE) {
+  if (vorwarnung === null || vorwarnung === undefined) return VORWARNUNG_STANDARD_MONATE;
+  if (typeof vorwarnung === "number") return vorwarnung;
+  if (termin.art === "wartung" && vorwarnung.wartung) return vorwarnung.wartung;
+  return vorwarnung.standard ?? VORWARNUNG_STANDARD_MONATE;
+}
+
 // Ab wann ein Termin warnt. Vorrang: Vorwarnzeit der Anlage/Leistung, sonst die der Person, sonst 9 Monate.
 // Ist der Turnus kürzer als die Vorwarnzeit, beginnt die Warnung mit der letzten planmäßigen Durchführung.
-export function warnBeginn(termin, vorwarnungMonate = VORWARNUNG_STANDARD_MONATE) {
+export function warnBeginn(termin, vorwarnung = VORWARNUNG_STANDARD_MONATE) {
   const frist = termin.faellig_am;
   const abTurnus = plusMonate(frist, -Math.max(1, termin.zyklus_monate || 12));
   const abVorwarnung =
     termin.vorwarnung_tage !== null && termin.vorwarnung_tage !== undefined
       ? plusTage(frist, -termin.vorwarnung_tage)
-      : plusMonate(frist, -(vorwarnungMonate ?? VORWARNUNG_STANDARD_MONATE));
+      : plusMonate(frist, -monateFuer(termin, vorwarnung));
   return abVorwarnung > abTurnus ? abVorwarnung : abTurnus;
 }
 
@@ -106,6 +114,7 @@ export function mitAmpel(termine, heute = heuteIso(), vorwarnungMonate = VORWARN
   return termine.map((t) => ({
     ...t,
     ampel: ampel(t, heute, vorwarnungMonate),
+    vergeben: istVergeben(t),
     rest_tage: tageZwischen(heute, t.faellig_am),
     warn_ab: t.status === "nachgewiesen" ? null : warnBeginn(t, vorwarnungMonate),
   }));

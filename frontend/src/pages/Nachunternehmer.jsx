@@ -38,22 +38,21 @@ export default function Nachunternehmer() {
       <div className="seite__kopf">
         <div>
           <h1>Nachunternehmer</h1>
-          <p className="untertitel">Externe Fachfirmen für die Disposition „extern“. Der Upload-Zugang ist für sie lizenzfrei.</p>
+          <p className="untertitel">Externe Fachfirmen, an die Sie Leistungen vergeben. Die Upload-Seite ist für sie kostenlos.</p>
         </div>
       </div>
 
-      <InfoBox id="nachunternehmer" hilfe="nachunternehmer">
+      <InfoBox id="nachunternehmer" hilfe="module">
         <p>
           Hier pflegen Sie die <strong>externen Fachfirmen</strong> (Nachunternehmer), die Wartungen in Ihrem Auftrag durchführen.
         </p>
         <ul>
           <li>Neue Firma im Formular eintragen und auf „Hinzufügen“ klicken.</li>
           <li>
-            Danach lässt sie sich auf der Objekt-Seite im Reiter <strong>„Positionen &amp; Disposition“</strong> einer
-            Position mit Disposition „extern“ zuweisen.
+            Danach wählen Sie sie unter <strong>Anlagen › Leistungen und Vergabe</strong> für jede Leistung mit Vergabe „extern“ aus.
           </li>
           <li>
-            Protokolle reicht die Firma über den <strong>Upload-Link des Objekts</strong> ein (Objekt-Seite → „Link kopieren“).
+            Berichte reicht die Firma über die <strong>Upload-Seite für Betriebe</strong> ein (Nachweise › Upload-Seite für Betriebe).
             Ein Konto braucht sie dafür nicht.
           </li>
         </ul>

@@ -1,9 +1,11 @@
+import { Link } from 'react-router-dom'
 import InfoTipp from './InfoTipp'
 import './Kennzahl.css'
 
-export default function Kennzahl({ titel, wert, einheit, hinweis, farbe, info }) {
-  return (
-    <div className={`karte kennzahl ${farbe ? `kennzahl--${farbe}` : ''}`}>
+// Kachel mit einer Zahl. Mit `to` ist die ganze Kachel ein Link zur passenden Liste.
+export default function Kennzahl({ titel, wert, einheit, hinweis, farbe, info, to }) {
+  const inhalt = (
+    <>
       <div className="kennzahl__titel">
         {titel}
         {info && <InfoTipp text={info} />}
@@ -13,6 +15,8 @@ export default function Kennzahl({ titel, wert, einheit, hinweis, farbe, info })
         {einheit && <span className="kennzahl__einheit">{einheit}</span>}
       </div>
       {hinweis && <div className="kennzahl__hinweis">{hinweis}</div>}
-    </div>
+    </>
   )
+  const klasse = `karte kennzahl ${farbe ? `kennzahl--${farbe}` : ''} ${to ? 'kennzahl--link' : ''}`
+  return to ? <Link to={to} className={klasse}>{inhalt}</Link> : <div className={klasse}>{inhalt}</div>
 }

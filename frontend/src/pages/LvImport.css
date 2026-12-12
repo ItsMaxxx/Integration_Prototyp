@@ -41,3 +41,20 @@ code {
   padding: 0.05rem 0.35rem;
   border-radius: 4px;
 }
+
+.schritte { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.schritt {
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.9rem; border-radius: 999px;
+  border: 1px solid var(--karte-rand); color: var(--text-leise); font-size: 0.9rem;
+}
+.schritt__nr {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08); font-size: 0.78rem; font-weight: 700;
+}
+.schritt--aktiv { border-color: var(--akzent); color: var(--text); font-weight: 600; }
+.schritt--aktiv .schritt__nr { background: var(--akzent); color: #062016; }
+.schritt--fertig .schritt__nr { background: rgba(61, 220, 151, 0.25); color: var(--gruen); }
+.lv-vorschau { display: flex; flex-direction: column; gap: 0.8rem; }
+.lv-tabelle__anlage td { padding-top: 1rem; border-bottom: 1px solid rgba(74, 163, 223, 0.3); }
+.lv-tabelle__anlage input { width: auto; min-width: 280px; font-weight: 600; }
+tbody tr.lv-tabelle__anlage:hover { background: transparent; }

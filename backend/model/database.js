@@ -84,6 +84,16 @@ export const insertEinheit = ({ parentId, typ, name, slug, zielQuote, freigabeGr
     .prepare(`INSERT INTO einheiten (parent_id, typ, name, slug, ziel_quote, freigabe_grenze_eur) VALUES (?, ?, ?, ?, ?, ?)`)
     .run(parentId ?? null, typ, name, slug, zielQuote ?? null, freigabeGrenzeEur ?? null).lastInsertRowid;
 
+export const getEinheitBySlug = (parentId, typ, slug) =>
+  db
+    .prepare(`SELECT id, parent_id, typ, name, slug FROM einheiten WHERE parent_id IS ? AND typ = ? AND slug = ?`)
+    .get(parentId ?? null, typ, slug);
+
+export const getNiederlassungBySlug = (slug) =>
+  db.prepare(`SELECT id, parent_id, typ, name, slug FROM einheiten WHERE typ = 'niederlassung' AND slug = ?`).get(slug);
+
+export const getErsterBereich = () => db.prepare(`SELECT id FROM einheiten WHERE typ = 'bereich' ORDER BY id LIMIT 1`).get();
+
 export const getAlleEinheiten = () =>
   db.prepare(`SELECT id, parent_id, typ, name, slug, ziel_quote, freigabe_grenze_eur FROM einheiten ORDER BY name`).all();
 
@@ -110,6 +120,17 @@ export const getEinstellungen = (benutzerId) =>
     )
     .get(benutzerId);
 
+export const upsertEinstellungen = (benutzerId, { vorwarnungMonate, vorwarnungWartungMonate, benachrichtigungen, startseite }) =>
+  db
+    .prepare(
+      `INSERT INTO benutzer_einstellungen (benutzer_id, vorwarnung_monate, vorwarnung_wartung_monate, benachrichtigungen, startseite)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(benutzer_id) DO UPDATE SET vorwarnung_monate = excluded.vorwarnung_monate,
+         vorwarnung_wartung_monate = excluded.vorwarnung_wartung_monate,
+         benachrichtigungen = excluded.benachrichtigungen, startseite = excluded.startseite`,
+    )
+    .run(benutzerId, vorwarnungMonate, vorwarnungWartungMonate ?? null, benachrichtigungen ?? null, startseite ?? null).changes;
+
 // ---------------------------------------------------------------------------
 // Objekte
 // ---------------------------------------------------------------------------
@@ -122,6 +143,10 @@ const OBJEKT_SELECT = `
 export const getAlleObjekte = () => db.prepare(`${OBJEKT_SELECT} ORDER BY o.name`).all();
 
 export const getObjektById = (id) => db.prepare(`${OBJEKT_SELECT} WHERE o.id = ?`).get(id);
+
+export const getObjektBySlug = (einheitId, slug) => db.prepare(`${OBJEKT_SELECT} WHERE o.einheit_id = ? AND o.slug = ?`).get(einheitId, slug);
+
+export const getAnlageBySlug = (objektId, slug) => db.prepare(`SELECT * FROM anlagen WHERE objekt_id = ? AND slug = ?`).get(objektId, slug);
 
 export const getObjektByPortalToken = (token) =>
   db.prepare(`SELECT id, name, adresse, auftraggeber FROM objekte WHERE portal_token = ?`).get(token);
@@ -141,6 +166,19 @@ export const insertObjekt = ({ einheitId, name, slug, adresse, auftraggeber, pla
     .run(einheitId ?? null, name, slug, adresse, auftraggeber, planStart, portalToken).lastInsertRowid;
 
 export const deleteObjekt = (id) => db.prepare(`DELETE FROM objekte WHERE id = ?`).run(id).changes;
+
+// Zähler je Objekt für Listen, Banner und die Zahlen an Reitern und Seitenleiste
+export const getZaehlerJeObjekt = () =>
+  db
+    .prepare(
+      `SELECT o.id AS objekt_id,
+              (SELECT COUNT(*) FROM anlagen a WHERE a.objekt_id = o.id) AS anlagen,
+              (SELECT COUNT(*) FROM protokolle pr WHERE pr.objekt_id = o.id AND pr.zuordnung = 'pruefen') AS prueffaelle,
+              (SELECT COUNT(*) FROM maengel m JOIN protokolle pr ON pr.id = m.protokoll_id
+                WHERE pr.objekt_id = o.id AND m.status = 'offen') AS maengel_offen
+       FROM objekte o`,
+    )
+    .all();
 
 // ---------------------------------------------------------------------------
 // Anlagen
@@ -179,6 +217,18 @@ export const getAnlagenByObjekt = (objektId) =>
     .all(objektId);
 
 export const getAnlageById = (id) => db.prepare(`SELECT * FROM anlagen WHERE id = ?`).get(id);
+
+export const updateAnlage = (id, a) =>
+  db
+    .prepare(
+      `UPDATE anlagen SET bezeichnung = ?, gewerk = ?, standort = ?, equipment_nr = ?, hersteller = ?, baujahr = ?,
+                          pruforganisation = ?, ansprechpartner = ?, stichworte = ? WHERE id = ?`,
+    )
+    .run(a.bezeichnung, a.gewerk, a.standort, a.equipment_nr, a.hersteller, a.baujahr, a.pruforganisation, a.ansprechpartner, a.stichworte, id)
+    .changes;
+
+export const updatePositionVorwarnung = (id, vorwarnungTage) =>
+  db.prepare(`UPDATE positionen SET vorwarnung_tage = ? WHERE id = ?`).run(vorwarnungTage, id).changes;
 
 // Anlagen ohne Leistung entfernen (z. B. nachdem die letzte Position gelöscht wurde)
 export const deleteLeereAnlagen = (objektId) =>
@@ -308,6 +358,10 @@ export const getOffeneTermineByObjekt = (objektId) =>
 
 export const getTerminById = (id) => db.prepare(`${TERMIN_SELECT} WHERE t.id = ?`).get(id);
 
+// Ein Bericht kann mehrere Termine nachweisen („Gilt für beide Anlagen“)
+export const getTermineByProtokoll = (protokollId) =>
+  db.prepare(`${TERMIN_SELECT} WHERE t.protokoll_id = ? ORDER BY t.faellig_am`).all(protokollId);
+
 export const getTermineByPosition = (positionId) =>
   db.prepare(`${TERMIN_SELECT} WHERE t.position_id = ? ORDER BY t.faellig_am`).all(positionId);
 
@@ -361,7 +415,7 @@ export const updateProtokollZuordnung = (id, { terminId, konfidenz, zuordnung, v
 const PROTOKOLL_SELECT = `
   SELECT pr.id, pr.nummer, pr.objekt_id, pr.dateiname, pr.mimetype, pr.quelle, pr.absender, pr.eingegangen_am,
          pr.durchfuehrung_am, pr.termin_id, pr.konfidenz, pr.zuordnung, pr.vorschlaege, pr.methode,
-         o.name AS objekt_name, t.faellig_am, p.pos_nr, p.art, a.bezeichnung AS anlage, a.id AS anlage_id
+         o.name AS objekt_name, t.faellig_am, p.pos_nr, p.art, a.bezeichnung AS anlage, a.id AS anlage_id, a.slug AS anlage_slug
   FROM protokolle pr
   JOIN objekte o ON o.id = pr.objekt_id
   LEFT JOIN termine t ON t.id = pr.termin_id

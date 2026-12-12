@@ -13,8 +13,18 @@ const router = express.Router();
 router.get("/api/protokolle", requireAuth, (req, res) => {
   const protokolle = db
     .getProtokolle({ objektId: Number(req.query.objektId) || null, zuordnung: req.query.zuordnung || null })
-    .map((p) => ({ ...p, vorschlaege: p.vorschlaege ? JSON.parse(p.vorschlaege) : [] }));
+    .map(protokollModel.mitVorschlaege);
   res.json({ success: true, protokolle });
+});
+
+// API-Endpunkt: ein Protokoll mit Text und Vorschlägen samt Begründung (Prüffall-Ansicht)
+// Kennung als ID oder lesbare Nummer (PR-2026-0184)
+router.get("/api/protokolle/:kennung", requireAuth, (req, res) => {
+  const kennung = req.params.kennung;
+  const id = /^\d+$/.test(kennung) ? Number(kennung) : db.getProtokolle({}).find((p) => p.nummer === kennung)?.id;
+  const protokoll = id ? protokollModel.detail(id) : null;
+  if (!protokoll) return res.status(404).json({ success: false, message: "Protokoll nicht gefunden." });
+  res.json({ success: true, protokoll });
 });
 
 // API-Endpunkt: Protokolle hochladen (mehrere Dateien) → Nachweis-Engine (Baustein 4)
@@ -47,9 +57,10 @@ router.get("/api/protokolle/:id/datei", requireAuth, (req, res) => {
 
 // API-Endpunkt: Zuordnung bestätigen/korrigieren (Human-in-the-Loop)
 router.post("/api/protokolle/:id/bestaetigen", requireAuth, (req, res) => {
-  const terminId = Number(req.body?.terminId);
-  if (!terminId) return res.status(400).json({ success: false, message: "terminId fehlt." });
-  const result = protokollModel.bestaetige(Number(req.params.id), terminId);
+  // terminId (ein Termin) oder terminIds (ein Bericht für mehrere Anlagen)
+  const terminIds = Array.isArray(req.body?.terminIds) ? req.body.terminIds : [req.body?.terminId];
+  if (!terminIds.some((t) => Number(t))) return res.status(400).json({ success: false, message: "terminId fehlt." });
+  const result = protokollModel.bestaetige(Number(req.params.id), terminIds);
   res.status(result.success ? 200 : 400).json(result);
 });
 

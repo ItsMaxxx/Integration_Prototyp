@@ -71,7 +71,7 @@ export async function verarbeite({ objektId, datei, quelle, absender }) {
 
     return {
       success: true,
-      protokoll: db.getProtokolle({ objektId }).find((p) => p.id === protokollId),
+      protokoll: detail(protokollId),
       maengel: ergebnis.maengel,
     };
   } catch (err) {
@@ -80,57 +80,65 @@ export async function verarbeite({ objektId, datei, quelle, absender }) {
   }
 }
 
-// Human-in-the-Loop: Objektleiter bestätigt oder korrigiert die Zuordnung
-export function bestaetige(protokollId, terminId) {
+// Human-in-the-Loop: die Objektleitung bestätigt oder korrigiert die Zuordnung.
+// terminIds: ein Termin oder mehrere, wenn ein Bericht mehrere Anlagen nachweist („Gilt für beide Anlagen“).
+export function bestaetige(protokollId, terminIds) {
   try {
     const protokoll = db.getProtokollById(protokollId);
     if (!protokoll) return { success: false, message: "Protokoll nicht gefunden." };
-    const termin = db.getTerminById(terminId);
-    if (!termin || termin.objekt_id !== protokoll.objekt_id) {
+    const ids = [...new Set([].concat(terminIds).map(Number).filter(Boolean))];
+    if (ids.length === 0) return { success: false, message: "Bitte mindestens einen Termin wählen." };
+
+    const termine = ids.map((id) => db.getTerminById(id));
+    if (termine.some((t) => !t)) {
+      return { success: false, message: "Diesen Termin gibt es nicht mehr. Bitte die Seite neu laden und erneut wählen." };
+    }
+    if (termine.some((t) => t.objekt_id !== protokoll.objekt_id)) {
       return { success: false, message: "Termin gehört nicht zu diesem Objekt." };
     }
-    if (termin.status === "nachgewiesen" && termin.protokoll_id !== protokollId) {
-      return { success: false, message: "Dieser Termin ist bereits durch ein anderes Protokoll nachgewiesen." };
+    if (termine.some((t) => t.status === "nachgewiesen" && t.protokoll_id !== protokollId)) {
+      return { success: false, message: "Ein gewählter Termin ist bereits durch ein anderes Protokoll nachgewiesen." };
     }
 
     db.transaction(() => {
-      // Falls vorher einem anderen Termin zugeordnet: dort den Nachweis zurücknehmen
-      if (protokoll.termin_id && protokoll.termin_id !== terminId) {
-        const alt = db.getTerminById(protokoll.termin_id);
-        if (alt && alt.protokoll_id === protokollId) {
-          db.setTerminOffen(alt.id);
-          if (alt.position_id !== termin.position_id) planeFolgetermine(alt.position_id, { neuPlanen: false });
-        }
+      // Bisherige Zuordnungen dieses Berichts zurücknehmen, soweit sie nicht wieder gewählt wurden
+      for (const alt of db.getTermineByProtokoll(protokollId)) {
+        if (ids.includes(alt.id)) continue;
+        db.setTerminOffen(alt.id);
+        if (!termine.some((t) => t.position_id === alt.position_id)) planeFolgetermine(alt.position_id, { neuPlanen: false });
       }
       db.updateProtokollZuordnung(protokollId, {
-        terminId,
+        terminId: ids[0],
         konfidenz: 1,
         zuordnung: "manuell",
         vorschlaege: protokoll.vorschlaege,
       });
-      db.setTerminNachgewiesen(terminId, protokollId, protokoll.durchfuehrung_am || heuteIso());
-      planeFolgetermine(termin.position_id);
-      db.updateMangelPosition(protokollId, termin.position_id);
+      for (const termin of termine) {
+        db.setTerminNachgewiesen(termin.id, protokollId, protokoll.durchfuehrung_am || heuteIso());
+        planeFolgetermine(termin.position_id);
+      }
+      db.updateMangelPosition(protokollId, termine[0].position_id);
     });
-    return { success: true, message: "Zuordnung bestätigt – Termin ist nachgewiesen." };
+    const message =
+      termine.length === 1
+        ? "Zuordnung bestätigt – Termin ist nachgewiesen."
+        : `Zuordnung bestätigt – ${termine.length} Termine sind mit diesem Bericht nachgewiesen.`;
+    return { success: true, message };
   } catch (err) {
     console.error(styleText("red", "Fehler in protokollModel.bestaetige: " + err.message));
     return { success: false, message: "Zuordnung konnte nicht gespeichert werden." };
   }
 }
 
-// Zuordnung zurücknehmen → Protokoll landet wieder in der Prüf-Warteschlange
+// Zuordnung zurücknehmen → Protokoll wird wieder ein Prüffall
 export function aufheben(protokollId) {
   try {
     const protokoll = db.getProtokollById(protokollId);
     if (!protokoll) return { success: false, message: "Protokoll nicht gefunden." };
     db.transaction(() => {
-      if (protokoll.termin_id) {
-        const termin = db.getTerminById(protokoll.termin_id);
-        if (termin && termin.protokoll_id === protokollId) {
-          db.setTerminOffen(termin.id);
-          planeFolgetermine(termin.position_id, { neuPlanen: false });
-        }
+      for (const termin of db.getTermineByProtokoll(protokollId)) {
+        db.setTerminOffen(termin.id);
+        planeFolgetermine(termin.position_id, { neuPlanen: false });
       }
       db.updateProtokollZuordnung(protokollId, {
         terminId: null,
@@ -144,4 +152,26 @@ export function aufheben(protokollId) {
     console.error(styleText("red", "Fehler in protokollModel.aufheben: " + err.message));
     return { success: false, message: "Zuordnung konnte nicht aufgehoben werden." };
   }
+}
+
+// Ein Protokoll mit Text (gekürzt) und Vorschlägen samt Gründen, für die Prüffall-Ansicht
+export function detail(protokollId) {
+  const zeile = db.getProtokolle({}).find((p) => p.id === protokollId);
+  if (!zeile) return null;
+  const roh = db.getProtokollById(protokollId);
+  return {
+    ...mitVorschlaege(zeile),
+    text: String(roh.text || "").slice(0, 4000),
+    termine: db.getTermineByProtokoll(protokollId).map((t) => ({ id: t.id, pos_nr: t.pos_nr, anlage: t.anlage, art: t.art, faellig_am: t.faellig_am })),
+  };
+}
+
+export function mitVorschlaege(p) {
+  let vorschlaege = [];
+  try {
+    vorschlaege = p.vorschlaege ? JSON.parse(p.vorschlaege) : [];
+  } catch {
+    vorschlaege = [];
+  }
+  return { ...p, vorschlaege };
 }

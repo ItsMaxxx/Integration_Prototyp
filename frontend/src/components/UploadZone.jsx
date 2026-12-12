@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import './UploadZone.css'
 
-// Drag & Drop-Fläche; ruft onDateien mit einem Array von File-Objekten auf
-export default function UploadZone({ onDateien, accept, mehrere = false, text, deaktiviert = false }) {
+// Upload-Feld mit sichtbarer Schaltfläche „Datei auswählen“ und Drag-and-drop (Befund aus Test 2: Klick statt Ziehen)
+export default function UploadZone({ onDateien, accept, mehrere = false, text, hinweis, deaktiviert = false }) {
   const input = useRef(null)
   const [aktiv, setAktiv] = useState(false)
 
@@ -14,14 +14,15 @@ export default function UploadZone({ onDateien, accept, mehrere = false, text, d
   return (
     <div
       className={`upload-zone ${aktiv ? 'upload-zone--aktiv' : ''} ${deaktiviert ? 'upload-zone--aus' : ''}`}
-      onClick={() => !deaktiviert && input.current?.click()}
       onDragOver={(e) => { e.preventDefault(); setAktiv(true) }}
       onDragLeave={() => setAktiv(false)}
       onDrop={(e) => { e.preventDefault(); setAktiv(false); uebergeben(e.dataTransfer.files) }}
     >
-      <div className="upload-zone__icon">⇪</div>
-      <div>{text || 'Dateien hierher ziehen oder klicken'}</div>
-      <div className="leise">{accept}</div>
+      <button type="button" className="btn btn--primaer btn--gross" disabled={deaktiviert} onClick={() => input.current?.click()}>
+        {mehrere ? 'Dateien auswählen' : 'Datei auswählen'}
+      </button>
+      <div>{text || `oder hierher ziehen${mehrere ? ' · mehrere Dateien möglich' : ''}`}</div>
+      <div className="leise">{hinweis || accept}</div>
       <input
         ref={input}
         type="file"

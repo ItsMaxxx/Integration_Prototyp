@@ -1,0 +1,18 @@
+.anlagenkarten { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 0.8rem; }
+.anlagenkarte { border: 1px solid var(--karte-rand); border-radius: 10px; padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.anlagenkarte__name { font-weight: 600; font-size: 1rem; }
+.anlagenkarte__leistungen td { padding: 0.35rem 0.4rem; border-bottom: 0; vertical-align: middle; }
+.objektwahl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.lv-dokumente { margin-top: 1.25rem; }
+
+.stammdaten { display: grid; grid-template-columns: max-content 1fr; gap: 0.45rem 1rem; margin: 0; }
+.stammdaten dt { color: var(--text-leise); font-size: 0.88rem; }
+.stammdaten dd { margin: 0; }
+.stammdaten-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.6rem; }
+.anlage__raster { display: grid; grid-template-columns: minmax(280px, 1fr) 2fr; gap: 1rem; align-items: start; }
+@media (max-width: 1000px) { .anlage__raster { grid-template-columns: 1fr; } }
+.leistung { display: flex; flex-direction: column; gap: 0.5rem; }
+.leistung__kopf { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.leistung__kopf h2 { margin: 0; }
+.leistung--sv { border-color: rgba(201, 182, 255, 0.4); }
+.vorwarnung-erklaerung { padding: 0.7rem 0.9rem; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }

@@ -1,0 +1,41 @@
+.eingang__objekt { max-width: 360px; margin-bottom: 0.9rem; }
+.eingang__laeuft { padding: 2rem 1rem; text-align: center; border: 2px dashed rgba(74, 163, 223, 0.5); border-radius: var(--radius); }
+.eingang__ergebnisse { display: flex; flex-direction: column; gap: 0.9rem; }
+
+.ergebnis { border-radius: var(--radius); padding: 1rem 1.2rem; border: 1px solid; display: flex; flex-direction: column; gap: 0.6rem; }
+.ergebnis p { margin: 0; }
+.ergebnis--gruen { background: rgba(61, 220, 151, 0.08); border-color: rgba(61, 220, 151, 0.5); }
+.ergebnis--pruefen { background: rgba(74, 163, 223, 0.08); border-color: rgba(74, 163, 223, 0.5); }
+.ergebnis__kopf { display: flex; align-items: center; gap: 0.6rem; font-size: 1.1rem; }
+.ergebnis__symbol {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--gruen); color: #04281a; font-weight: 700;
+}
+.ergebnis--pruefen .ergebnis__symbol { background: var(--blau); color: #04121d; }
+.ergebnis__fakten { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.6rem; margin: 0; }
+.ergebnis__fakten dt { font-size: 0.75rem; color: var(--text-leise); text-transform: uppercase; letter-spacing: 0.04em; }
+.ergebnis__fakten dd { margin: 0.15rem 0 0; font-weight: 600; }
+
+.prueffaelle { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .prueffaelle { grid-template-columns: 1fr; } }
+.prueffaelle__liste { display: flex; flex-direction: column; gap: 0.5rem; }
+.prueffall-eintrag {
+  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem 0.9rem; border-radius: 10px;
+  border: 1px solid var(--karte-rand); background: var(--karte); color: var(--text);
+}
+.prueffall-eintrag:hover { text-decoration: none; border-color: rgba(255, 255, 255, 0.25); }
+.prueffall-eintrag--aktiv { border-color: var(--blau); background: rgba(74, 163, 223, 0.1); }
+.prueffall { display: flex; flex-direction: column; gap: 0.9rem; }
+.prueffall__kopf { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: flex-start; }
+.prueffall__kopf h2 { margin: 0; }
+.prueffall__text {
+  margin: 0; padding: 0.8rem 1rem; border-radius: 8px; background: rgba(0, 0, 0, 0.3);
+  white-space: pre-wrap; font-size: 0.85rem; color: #c4d3e0; max-height: 240px; overflow: auto;
+}
+.prueffall__warum { padding: 0.7rem 0.9rem; border-radius: 8px; background: rgba(74, 163, 223, 0.08); }
+.prueffall__kandidaten { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.8rem; }
+.kandidat { border: 1px solid var(--karte-rand); border-radius: 10px; padding: 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.kandidat__kopf { display: flex; justify-content: space-between; gap: 0.5rem; align-items: flex-start; }
+.kandidat__gruende { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.88rem; color: #9ee8c4; flex: 1; }
+.kandidat__grund--gegen { color: #ff9a9a; }
+.kandidat .btn { justify-content: center; }

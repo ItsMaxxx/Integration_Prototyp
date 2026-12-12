@@ -29,6 +29,9 @@ const { default: positionenRouter } = await import("./routes/positionen.js");
 const { default: protokolleRouter } = await import("./routes/protokolle.js");
 const { default: nachunternehmerRouter } = await import("./routes/nachunternehmer.js");
 const { default: portalRouter } = await import("./routes/portal.js");
+const { default: adressenRouter } = await import("./routes/adressen.js");
+const { default: einstellungenRouter } = await import("./routes/einstellungen.js");
+const { default: anlagenRouter } = await import("./routes/anlagen.js");
 const { seedDemoBenutzer } = await import("../model/authModel.js");
 const { seedDemo } = await import("../scripts/seed.js");
 const claude = await import("./lib/claude.js");
@@ -53,12 +56,15 @@ app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 // Router einhängen
 app.use(authRouter);            // Login, Logout, Session-Check
 app.use(dashboardRouter);       // Portfolio, Eskalationen, Northstar
-app.use(objekteRouter);         // Objekte + Detail (Positionen, Jahresplan)
+app.use(objekteRouter);         // Objekte + Detail (Anlagen, Termine), Termine, Vorschau
 app.use(lvRouter);              // LV-Ingestion
 app.use(positionenRouter);      // Disposition intern/extern
 app.use(protokolleRouter);      // Nachweis-Engine, Prüf-Warteschlange, Mängel
 app.use(nachunternehmerRouter); // Stammdaten Nachunternehmer
 app.use(portalRouter);          // Upload-Portal ohne Login
+app.use(adressenRouter);        // Adressen auflösen, Zähler für Navigation
+app.use(einstellungenRouter);   // persönliche Einstellungen (Vorwarnzeit, Startseite)
+app.use(anlagenRouter);         // Anlage mit Stammdaten, Vorwarnzeit je Leistung
 
 // Unbekannte API-Routen als JSON beantworten
 app.use("/api", (req, res) => res.status(404).json({ success: false, message: "Endpunkt nicht gefunden." }));

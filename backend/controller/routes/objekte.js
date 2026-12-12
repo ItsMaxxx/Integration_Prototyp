@@ -32,6 +32,12 @@ router.delete("/api/objekte/:id", requireAuth, (req, res) => {
   res.status(geloescht ? 200 : 404).json({ success: Boolean(geloescht) });
 });
 
+// API-Endpunkt: alle Termine mit Ampel (Termine-Modul, Übersicht), Filter objektId (ohne = alle Objekte)
+router.get("/api/termine", requireAuth, (req, res) => {
+  const objektId = Number(req.query.objektId) || null;
+  res.json({ success: true, termine: objektModel.termineFuer({ objektId, vorwarnungMonate: vorwarnungFuer(req) }) });
+});
+
 // API-Endpunkt: anstehende Wartungen und SV-Prüfungen der nächsten 3, 6, 9 oder 12 Monate
 // Filter: objektId (ohne = alle Objekte). Überfälliges steht nicht in der Vorschau.
 router.get("/api/vorschau", requireAuth, (req, res) => {

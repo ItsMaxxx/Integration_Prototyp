@@ -4,6 +4,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import * as authModel from "../../model/authModel.js";
 import * as claude from "../lib/claude.js";
+import * as einstellungenModel from "../../model/einstellungenModel.js";
 
 const router = express.Router();
 
@@ -35,7 +36,14 @@ router.post("/api/logout", (req, res) => {
 
 // API-Endpunkt: Session prüfen (steuert im Frontend, ob die Login-Seite gezeigt wird)
 router.get("/api/session", (req, res) => {
-  res.json({ loggedIn: Boolean(req.session.user), user: req.session.user || null, kiAktiv: claude.istAktiv() });
+  const user = req.session.user || null;
+  res.json({
+    loggedIn: Boolean(user),
+    user,
+    kiAktiv: claude.istAktiv(),
+    // Startseite nach der Anmeldung (Einstellungen › Startseite)
+    startseite: user ? einstellungenModel.lesen(user.id).startseite : null,
+  });
 });
 
 export default router;

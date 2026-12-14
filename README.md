@@ -42,19 +42,21 @@ copy .env.example .env      # macOS/Linux: cp .env.example .env
 docker compose up -d --build
 ```
 
-PROOFM ist als Website gebaut (noch lokal). Mit diesen Testanmeldedaten meldet man sich als unsere Hauptpersona Martin Schneider an. Er betreut mehrere Gebäude mit hunderten Wartungspflichten (Im PoC 2). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen als PDF per Mail (das eben noch nicht). Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
+PROOFM ist als Website gebaut (noch lokal). Mit diesen Testanmeldedaten meldet man sich als unsere Hauptpersona Martin Schneider an. Er betreut mehrere Gebäude mit hunderten Wartungspflichten (im PoC 2, insgesamt gibt es 17 Objekte in 3 Bereichen). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen als PDF per Mail (das eben noch nicht). Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
 
 PROOFM schließt genau diese Lücke: Soll (LV) und Ist (Protokoll) werden automatisch verbunden.
 → **http://localhost:8080** · Login: `objektleiter@proofm.de` / `proofm2026` (aus der `.env`)
 
-Beim ersten Start werden automatisch zwei Demo-Objekte mit Historie angelegt. Im Bürohaus sind einige Wartungen
-bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
+Beim ersten Start werden automatisch 17 erfundene Demo-Objekte in den Bereichen Frankfurt, Wiesbaden und Darmstadt mit
+Historie, Mängeln und zwei Prüffällen (Fechenheim, Niederrad) angelegt. Als Objektleitung sieht Martin Schneider das Bürohaus Mainzer Landstraße
+und das Einkaufszentrum Westpark. Einige Termine sind bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
+Alle Daten sind relativ zum Tag des ersten Starts.
 
 Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`
 
 > **Update auf v2 (Schema v3):** Eine ältere Datenbank wird beim Start mit einer Meldung abgelehnt, weil es keine
 > Migrationen gibt. Einmal zurücksetzen (`docker compose down -v`, lokal den Ordner `backend/data` löschen), danach
-> legt der Start Demo-Benutzer und Demo-Daten neu an.
+> legt der Start Demo-Benutzer und Demo-Daten neu an. Auch neue Demo-Daten erscheinen erst nach dem Zurücksetzen.
 
 ## Demo-Ablauf (ca. 5 Minuten)
 
@@ -101,7 +103,7 @@ steht im Bericht (+0,6)“). Das entspricht der „Konfidenzschwelle als Produkt
 **Vorwarnzeit:** zuerst die der Anlage bzw. Leistung, sonst die persönliche Einstellung, sonst 9 Monate. Bei kürzerem
 Turnus beginnt die Warnung mit der letzten planmäßigen Durchführung. Vergebene Leistungen werden nie gelb.
 
-Tests (ohne KI-Schlüssel; Zugriff und Erinnerungen gegen eine eigene Datenbank im Temp-Ordner): `npm test`
+Tests (ohne KI-Schlüssel; Zugriff, Erinnerungen und Demo-Daten gegen eine eigene Datenbank im Temp-Ordner): `npm test`
 
 ---
 
@@ -127,7 +129,7 @@ Integration Prototyp/
 │   │   └── lib/                 lvParser, matcher, fachbegriffe, plan (Ampel/Vorschau/Quote), kennzahlen (Cockpits), mangelStatus, pflichtangaben, mail, slug, claude, textExtract, upload
 │   ├── model/                   schema.sql, database.js (Queries), *Model.js (Geschäftslogik)
 │   ├── scripts/                 seed.js, demo-daten.js, make-samples.js
-│   └── test/                    node --test: Fristen, Matcher, LV, Kennzahlen, Mängel, Zugriff, Pflichtangaben, Erinnerungen
+│   └── test/                    node --test: Fristen, Matcher, LV, Kennzahlen, Mängel, Zugriff, Pflichtangaben, Erinnerungen, Demo-Daten
 └── frontend/
     ├── nginx.conf   Dockerfile
     └── src/  App.jsx  api.js  components/  pages/
@@ -168,9 +170,9 @@ Integration Prototyp/
 
 ## Bekannte Grenzen des Prototyps
 
-- Ein Demo-Benutzer mit drei Rollen; weitere Benutzer und Rollen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
+- Ein Demo-Benutzer mit drei Rollen; die übrigen Objektleitungen sind erfunden und können sich nicht anmelden. Weitere Benutzer und Rollen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
 - Termine reichen 24 Monate ab Planstart; liegt die nächste Frist dahinter (z. B. SV-Prüfung alle 36 Monate), wird sie trotzdem angelegt.
-- Die Demo hat nur zwei Objekte, die Cockpits zeigen deshalb noch wenig. Der Upload-Link gilt je Objekt, nicht je Firma.
+- Der Upload-Link gilt je Objekt, nicht je Firma.
 - Eine Unterschrift als Bild im PDF erkennt die Textsuche nicht. PROOFM meldet dann „nicht gefunden“, lehnt den Bericht aber nicht ab.
 - Kein HTTPS. Für den Betrieb hinter einem Reverse-Proxy `cookie.secure` in `middleware/session.js` aktivieren.
 

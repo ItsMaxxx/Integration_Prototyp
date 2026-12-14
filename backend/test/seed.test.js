@@ -1,0 +1,87 @@
+// Demo-Daten gegen eine eigene Datenbank im Temp-Ordner. Der Seed rechnet relativ zu heute, deshalb an mehreren Tagen.
+import test, { after, mock } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "proofm-test-"));
+process.env.DB_PATH = path.join(ordner, "test.db");
+process.env.UPLOAD_DIR = path.join(ordner, "uploads");
+process.env.DEMO_EMAIL = "demo@test.example";
+process.env.DEMO_PASSWORT = "nur-im-test";
+const { default: db, ...q } = await import("../model/database.js");
+const { login, seedDemoBenutzer, seedDemoRollen } = await import("../model/authModel.js");
+const { seedDemo } = await import("../scripts/seed.js");
+const { cockpit, entscheidungen } = await import("../model/cockpitModel.js");
+const { faelligeMails } = await import("../model/erinnerungModel.js");
+const { objekteUnter, sichtbareObjekte } = await import("../model/zugriffModel.js");
+after(() => {
+  db.close();
+  fs.rmSync(ordner, { recursive: true, force: true });
+});
+
+function seedeAm(datum) {
+  mock.timers.enable({ apis: ["Date"], now: new Date(`${datum}T10:00:00`) });
+  db.exec("DELETE FROM objekte; DELETE FROM nachunternehmer; DELETE FROM benutzer; DELETE FROM einheiten;");
+  seedDemoBenutzer();
+  seedDemo();
+  seedDemoRollen();
+  const niederlassung = q.getAlleEinheiten().find((e) => e.typ === "niederlassung");
+  const ids = objekteUnter(niederlassung.id);
+  return { niederlassung, ids, uebersicht: cockpit(niederlassung, ids), faelle: entscheidungen(ids) };
+}
+
+for (const datum of ["2026-12-14", "2027-01-01", "2027-01-31", "2027-02-28", "2027-03-02", "2027-08-31"]) {
+  test(`Seed am ${datum}: 17 Objekte mit derselben Ausgangslage`, (t) => {
+    t.after(() => mock.timers.reset());
+    const { uebersicht, faelle } = seedeAm(datum);
+    const { kennzahlen: k, ziele, bereiche, objekte } = uebersicht;
+
+    assert.deepEqual(bereiche.map((b) => [b.name, b.stand.gesamt]), [["Bereich Darmstadt", 6], ["Bereich Frankfurt", 6], ["Bereich Wiesbaden", 5]]);
+    assert.deepEqual(k.stand, { eingreifen: 3, beobachten: 4, im_plan: 10, gesamt: 17 });
+    assert.equal(k.svUeberfaellig, 3);
+    assert.equal(k.ueberfaellig, 15);
+    assert.ok(k.quote >= 85 && k.quote < ziele.zielQuote, `Nachweisquote ${k.quote} %`);
+    assert.ok(k.vergabe.gesichert < k.vergabe.gesamt);
+    assert.ok(objekte.every((o) => o.objektleitung));
+
+    const anzahl = (art) => faelle.filter((f) => f.art === art).length;
+    assert.deepEqual([anzahl("freigabe"), anzahl("sv"), anzahl("prueffall")], [2, 3, 2]);
+
+    const zuSpaet = db.prepare("SELECT COUNT(*) AS n FROM protokolle WHERE date(eingegangen_am) >= ?").get(datum).n;
+    assert.equal(zuSpaet, 0, "kein Bericht liegt in der Zukunft");
+  });
+}
+
+test("Prüffälle schlagen die richtige Anlage vor, Mängel haben einen Verlauf bis zur aktuellen Stufe", (t) => {
+  t.after(() => mock.timers.reset());
+  const { ids } = seedeAm("2026-12-14");
+  const vorschlaege = q.getProtokolle({ objektIds: ids, zuordnung: "pruefen" }).map((p) => [p.objekt_name, JSON.parse(p.vorschlaege).map((v) => q.getTerminById(v.termin_id).anlage)]);
+  const fuer = (name) => vorschlaege.find(([objekt]) => objekt === name)[1];
+  assert.equal(fuer("Logistikzentrum Fechenheim")[0], "Sprinkleranlage");
+  assert.deepEqual(fuer("Bürocampus Niederrad").slice(0, 2).sort(), ["Trinkwasseranlage Haus A", "Trinkwasseranlage Haus B"]);
+
+  for (const m of q.getMaengel({ objektIds: ids })) {
+    const historie = q.getMangelHistorie(m.id);
+    assert.equal(historie[0].status, m.status);
+    assert.equal(historie.at(-1).am.slice(0, 10), q.getProtokollById(m.protokoll_id).eingegangen_am.slice(0, 10), "gemeldet mit dem Bericht");
+    assert.deepEqual(historie.map((h) => h.am), historie.map((h) => h.am).sort().reverse(), "neueste zuerst");
+  }
+});
+
+test("Erfundene Objektleitungen können sich nicht anmelden und bekommen keine E-Mails", (t) => {
+  t.after(() => mock.timers.reset());
+  seedeAm("2026-12-14");
+  const [demo, ...erfunden] = q.getAlleBenutzer();
+  assert.equal(erfunden.length, 7);
+  for (const b of erfunden) {
+    assert.equal(login(b.email, "gesperrt").success, false);
+    assert.deepEqual(faelligeMails(b), []);
+  }
+  assert.equal(login(demo.email, "nur-im-test").success, true);
+  const eigene = sichtbareObjekte({ id: demo.id, rolle: "objektleitung" }).map((id) => q.getObjektById(id).name);
+  assert.deepEqual(eigene.sort(), ["Bürohaus Mainzer Landstraße", "Einkaufszentrum Westpark"]);
+  const prueffaelle = q.getProtokolle({ objektIds: sichtbareObjekte({ id: demo.id, rolle: "objektleitung" }), zuordnung: "pruefen" });
+  assert.equal(prueffaelle.length, 0, "Testpersonen starten ohne Prüffall (H4)");
+});

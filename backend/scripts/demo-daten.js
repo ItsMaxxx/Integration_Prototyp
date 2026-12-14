@@ -10,13 +10,15 @@ export const NACHUNTERNEHMER = [
   { firma: "Torservice Süd", ansprechpartner: "Herr Klein", email: "service@torservice.example", telefon: "0621 77889", konditionen: "Jahrespauschale" },
 ];
 
-// Organisationsebenen: Unternehmen › Niederlassung › Bereich; die Objekte hängen an den Bereichen
+// Organisationsebenen: Unternehmen › Niederlassung › Bereich; die Objekte hängen an den Bereichen.
+// anlauf: In der ersten Zeit (älter als 5 Monate) kamen Nachweise so viel häufiger zu spät als laut ZUVERLAESSIGKEIT.
 export const EINHEITEN = {
   unternehmen: { name: "PROOFM Demo GmbH", slug: "proofm-demo", zielQuote: 95, freigabeGrenzeEur: 5000 },
   niederlassung: { name: "Niederlassung Rhein-Main", slug: "rhein-main" },
   bereiche: [
-    { name: "Bereich Frankfurt", slug: "frankfurt" },
+    { name: "Bereich Frankfurt", slug: "frankfurt", anlauf: 1.5 },
     { name: "Bereich Wiesbaden", slug: "wiesbaden" },
+    { name: "Bereich Darmstadt", slug: "darmstadt", anlauf: 3 },
   ],
 };
 
@@ -35,13 +37,13 @@ export const LV_POSITIONEN = [
   { posNr: "3.2", anlage: "RLT-Anlage Bürotrakt Süd", gewerk: "Lüftung/Klima", leistung: "Wartung inkl. Filterwechsel", norm: "VDI 6022", zyklus: "halbjährlich", zyklusMonate: 6, preis: 440, verantwortung: "intern", kostenstelle: "KST 4712 HLS" },
   { posNr: "4.1", anlage: "Heizungsanlage Gas-Brennwertkessel", gewerk: "Heizung", leistung: "Jahreswartung Kessel und Brenner", norm: "DIN EN 15378", zyklus: "jährlich", zyklusMonate: 12, preis: 450, verantwortung: "intern", kostenstelle: "KST 4712 HLS" },
   { posNr: "4.2", anlage: "Trinkwasseranlage", gewerk: "Sanitär", leistung: "Legionellenuntersuchung (Probenahme an 6 Stellen)", norm: "TrinkwV § 31", zyklus: "jährlich", zyklusMonate: 12, preis: 380, verantwortung: "extern", nu: 3 },
-  { posNr: "5.1", anlage: "Blitzschutzanlage", gewerk: "Elektro", leistung: "Wiederkehrende Prüfung", norm: "DIN EN 62305-3", zyklus: "jährlich", zyklusMonate: 12, preis: 360, verantwortung: "extern", nu: 2 },
+  { posNr: "5.1", anlage: "Blitzschutzanlage", gewerk: "Elektro", leistung: "Wiederkehrende Prüfung", norm: "DIN EN 62305-3", zyklus: "jährlich", zyklusMonate: 12, preis: 360, verantwortung: "extern", nu: 2, letzteVorMonaten: 14 },
   { posNr: "5.2", anlage: "Ortsveränderliche elektrische Betriebsmittel", gewerk: "Elektro", leistung: "Prüfung nach DGUV Vorschrift 3", norm: "DGUV Vorschrift 3", zyklus: "jährlich", zyklusMonate: 12, preis: 620, verantwortung: "intern", kostenstelle: "KST 4711 Elektro" },
   { posNr: "5.3", anlage: "Netzersatzanlage (NEA)", gewerk: "Elektro", leistung: "Probelauf unter Last", norm: "DIN 6280-13", zyklus: "monatlich", zyklusMonate: 1, preis: 95, verantwortung: "intern", kostenstelle: "KST 4711 Elektro" },
   { posNr: "6.1", anlage: "Rolltor Tiefgarage", gewerk: "Tore/Türen", leistung: "Sachkundigenprüfung", norm: "ASR A1.7", zyklus: "jährlich", zyklusMonate: 12, preis: 180, verantwortung: "extern", nu: 4 },
 ];
 
-// Kleineres zweites Objekt für die Portfolio-Ansicht im Dashboard
+// Filiale Wiesbaden Wilhelmstraße
 export const LV_POSITIONEN_FILIALE = [
   { posNr: "1.1", anlage: "Brandmeldeanlage (BMA)", gewerk: "Brandschutz", leistung: "Inspektion und Wartung", norm: "DIN 14675", zyklusMonate: 3, preis: 290, verantwortung: "extern", nu: 1 },
   { posNr: "1.2", anlage: "Feuerlöscher (12 Stück)", gewerk: "Brandschutz", leistung: "Instandhaltungsprüfung", norm: "DIN 14406-4", zyklusMonate: 24, preis: 90, verantwortung: "extern", nu: 1 },
@@ -63,3 +65,213 @@ export const ANLAGEN_STAMMDATEN = {
 // Positionen, deren letzte fällige Wartung im Demo-Objekt bewusst offen bleibt
 // → rot im Dashboard; die Beispielprotokolle in samples/ schließen diese Lücken
 export const OFFEN_LASSEN = ["1.1", "2.1", "3.1", "3.2", "5.1"];
+
+// ---------------------------------------------------------------------------
+// Portfolio für die Cockpits: 3 Bereiche, 17 Objekte (Vorlage: Klickprototyp v2). Alles frei erfunden.
+// ---------------------------------------------------------------------------
+
+// Weitere Objektleitungen, damit die Leitung sieht, wer zuständig ist. Sie können sich nicht anmelden und bekommen
+// keine E-Mails. Objekte ohne Objektleitung gehören dem Demo-Benutzer.
+export const OBJEKTLEITUNGEN = {
+  kraemer: { name: "Jana Krämer", email: "jana.kraemer@demo.example" },
+  aydin: { name: "Selin Aydin", email: "selin.aydin@demo.example" },
+  wolf: { name: "Tobias Wolf", email: "tobias.wolf@demo.example" },
+  lorenz: { name: "Petra Lorenz", email: "petra.lorenz@demo.example" },
+  fuchs: { name: "Daniel Fuchs", email: "daniel.fuchs@demo.example" },
+  vogel: { name: "Miriam Vogel", email: "miriam.vogel@demo.example" },
+  braun: { name: "Stefan Braun", email: "stefan.braun@demo.example" },
+};
+
+// Anteil verspäteter Nachweise und Anteil der Berichte mit fehlender Pflichtangabe je Firma (Index in NACHUNTERNEHMER).
+// Daraus entstehen der Verlauf der Nachweisquote und die Pünktlichkeit der Nachunternehmer.
+export const ZUVERLAESSIGKEIT = {
+  0: { spaet: 0.06, luecken: 0.03 },
+  1: { spaet: 0.26, luecken: 0.1 },
+  2: { spaet: 0.16, luecken: 0.14 },
+  3: { spaet: 0.04, luecken: 0 },
+  4: { spaet: 0.1, luecken: 0.06 },
+  intern: { spaet: 0.08, luecken: 0.03 },
+};
+
+const TECHNIK = { verantwortung: "intern", kostenstelle: "KST 4712 HLS" };
+const ELEKTRO = { verantwortung: "intern", kostenstelle: "KST 4711 Elektro" };
+const firma = (nu) => ({ verantwortung: "extern", nu });
+
+const KATALOG = {
+  aufzug: { anlage: "Personenaufzug", gewerk: "Fördertechnik", leistung: "Wartung nach Herstellervorgaben", norm: "DIN EN 13015", zyklusMonate: 6, preis: 480, ...firma(0) },
+  aufzugHp: { anlage: "Personenaufzug", gewerk: "Fördertechnik", leistung: "Hauptprüfung durch zugelassene Überwachungsstelle", norm: "BetrSichV § 16", zyklusMonate: 24, preis: 650, ...firma(0) },
+  rolltreppe: { anlage: "Fahrtreppen Mall", gewerk: "Fördertechnik", leistung: "Wartung nach Herstellervorgaben", norm: "DIN EN 115", zyklusMonate: 3, preis: 720, ...firma(0) },
+  bma: { anlage: "Brandmeldeanlage (BMA)", gewerk: "Brandschutz", leistung: "Inspektion und Wartung", norm: "DIN 14675, VDE 0833", zyklusMonate: 3, preis: 390, ...firma(1) },
+  rwa: { anlage: "Rauch- und Wärmeabzugsanlage (RWA)", gewerk: "Brandschutz", leistung: "Wartung und Funktionsprüfung", norm: "DIN 18232", zyklusMonate: 12, preis: 520, ...firma(1) },
+  sprinkler: { anlage: "Sprinkleranlage", gewerk: "Brandschutz", leistung: "Wartung und Funktionsprüfung", norm: "DIN EN 12845", zyklusMonate: 6, preis: 890, ...firma(1) },
+  sprinklerSv: { anlage: "Sprinkleranlage", gewerk: "Brandschutz", leistung: "Wiederkehrende Prüfung durch Prüfsachverständigen", norm: "PrüfVO", zyklusMonate: 12, preis: 1150, ...firma(1) },
+  loescher: { anlage: "Feuerlöscher", gewerk: "Brandschutz", leistung: "Instandhaltungsprüfung", norm: "DIN 14406-4", zyklusMonate: 24, preis: 180, ...firma(1) },
+  tueren: { anlage: "Brandschutztüren mit Feststellanlage", gewerk: "Brandschutz", leistung: "Wartung und Funktionsprüfung", norm: "DIN 14677", zyklusMonate: 12, preis: 340, ...firma(1) },
+  notlicht: { anlage: "Sicherheitsbeleuchtung", gewerk: "Elektro", leistung: "Funktionsprüfung und Dokumentation", norm: "DIN EN 50172", zyklusMonate: 12, preis: 300, ...ELEKTRO },
+  dguv: { anlage: "Ortsveränderliche elektrische Betriebsmittel", gewerk: "Elektro", leistung: "Prüfung nach DGUV Vorschrift 3", norm: "DGUV Vorschrift 3", zyklusMonate: 12, preis: 540, ...firma(2) },
+  blitz: { anlage: "Blitzschutzanlage", gewerk: "Elektro", leistung: "Wiederkehrende Prüfung", norm: "DIN EN 62305-3", zyklusMonate: 12, preis: 360, ...firma(2) },
+  usv: { anlage: "USV-Anlage", gewerk: "Elektro", leistung: "Wartung inkl. Batterietest", norm: "DIN EN 62040", zyklusMonate: 6, preis: 610, ...firma(2) },
+  nea: { anlage: "Netzersatzanlage (NEA)", gewerk: "Elektro", leistung: "Probelauf unter Last", norm: "DIN 6280-13", zyklusMonate: 3, preis: 190, ...ELEKTRO },
+  rlt: { anlage: "RLT-Anlage", gewerk: "Lüftung/Klima", leistung: "Wartung inkl. Filterwechsel", norm: "VDI 6022", zyklusMonate: 6, preis: 440, ...TECHNIK },
+  kaelte: { anlage: "Kälteanlage", gewerk: "Lüftung/Klima", leistung: "Wartung inkl. Dichtheitskontrolle", norm: "DIN EN 378", zyklusMonate: 12, preis: 580, ...TECHNIK },
+  heizung: { anlage: "Heizungsanlage", gewerk: "Heizung", leistung: "Jahreswartung Wärmeerzeuger", norm: "DIN EN 15378", zyklusMonate: 12, preis: 450, ...TECHNIK },
+  trinkwasser: { anlage: "Trinkwasseranlage", gewerk: "Sanitär", leistung: "Legionellenuntersuchung", norm: "TrinkwV § 31", zyklusMonate: 12, preis: 380, ...firma(3) },
+  hebeanlage: { anlage: "Abwasserhebeanlage", gewerk: "Sanitär", leistung: "Wartung und Reinigung", norm: "DIN EN 12056-4", zyklusMonate: 6, preis: 210, ...TECHNIK },
+  tor: { anlage: "Rolltore", gewerk: "Tore/Türen", leistung: "Sachkundigenprüfung", norm: "ASR A1.7", zyklusMonate: 12, preis: 260, ...firma(4) },
+};
+
+// NICHT_VERGEBEN: kein Nachunternehmer und keine Kostenstelle → zählt gegen „Vergabe gesichert“
+const NICHT_VERGEBEN = { verantwortung: "extern", nu: undefined, kostenstelle: undefined };
+
+// Stellt die Leistungen eines Objekts aus dem Katalog zusammen: "bma" oder ["bma", { Abweichungen }].
+// Die Positionsnummern zählen je Gewerk (1.1, 1.2, 2.1 …). Abweichungen für den Seed:
+//   fristVorMonaten   eine Frist liegt am Ende des Monats vor n Monaten (negativ = in der Zukunft)
+//   letzteVorMonaten  letzte Durchführung vor n Monaten, der nächste Termin rechnet ab diesem Datum
+//   offen             der letzte vergangene Termin bleibt ohne Nachweis → überfällig
+function leistungen(...eintraege) {
+  const gewerke = [];
+  const anzahl = {};
+  return eintraege.map((eintrag) => {
+    const [schluessel, abweichung] = [].concat(eintrag);
+    const p = { ...KATALOG[schluessel], ...abweichung };
+    if (!gewerke.includes(p.gewerk)) gewerke.push(p.gewerk);
+    anzahl[p.gewerk] = (anzahl[p.gewerk] || 0) + 1;
+    return { ...p, posNr: `${gewerke.indexOf(p.gewerk) + 1}.${anzahl[p.gewerk]}` };
+  });
+}
+
+// maengel: an den letzten Bericht der Position posNr; stufe = erreichter Status, seitTagen = seit wann er bearbeitet wird
+// prueffall: Bericht, den die Nachweis-Engine nicht sicher zuordnen kann; er wartet seit tage Tagen. Nicht in den Objekten
+// des Demo-Benutzers: In den Produkttests (H4) sollen Testpersonen den ersten Prüffall selbst auslösen und finden.
+export const OBJEKTE = [
+  // Bereich Frankfurt: zwei Objekte zum Eingreifen, zwei zum Beobachten, zwei im Plan
+  {
+    bereich: "frankfurt", name: "Bürohaus Mainzer Landstraße", slug: "mainzer-landstrasse",
+    adresse: "Mainzer Landstraße 120, 60327 Frankfurt am Main", auftraggeber: "Bank AG – Corporate FM",
+    monateZurueck: 8, // make-samples.js rechnet mit demselben Planstart
+    positionen: LV_POSITIONEN.map((p) => ({ ...p, offen: OFFEN_LASSEN.includes(p.posNr) })),
+    stammdaten: ANLAGEN_STAMMDATEN,
+    maengel: [
+      { posNr: "2.2", beschreibung: "RWA-Klappe Treppenhaus 3. OG schließt nicht vollständig – Antrieb tauschen", kategorie: "geringer Mangel", stufe: "gemeldet", seitTagen: 24, fristInTagen: 45 },
+      { posNr: "1.1", beschreibung: "Notrufsystem der Kabine erneuern", kategorie: "erheblicher Mangel", stufe: "freigabe", seitTagen: 18, fristInTagen: 90, angebotEur: 6400 },
+    ],
+  },
+  {
+    bereich: "frankfurt", name: "Logistikzentrum Fechenheim", slug: "fechenheim",
+    adresse: "Industriering 8, 60386 Frankfurt am Main", auftraggeber: "Kontor Logistik GmbH", objektleitung: "kraemer", monateZurueck: 12,
+    positionen: leistungen(
+      "sprinkler", ["sprinklerSv", { offen: true, fristVorMonaten: 1 }], "bma", ["loescher", { anlage: "Feuerlöscher (86 Stück)" }],
+      ["notlicht", { offen: true, fristVorMonaten: 1 }], ["dguv", { fristVorMonaten: -3, ...NICHT_VERGEBEN }], ["tor", { anlage: "Sektionaltore Verladung (14 Stück)" }], "hebeanlage",
+    ),
+    maengel: [{ posNr: "1.1", beschreibung: "Alarmventilstation undicht, Dichtung und Ventilteller ersetzen", kategorie: "erheblicher Mangel", stufe: "beauftragt", seitTagen: 40, fristInTagen: 20, angebotEur: 2850 }],
+    prueffall: {
+      tage: 7, nu: 1, dateiname: "Pruefbericht_Sprinkler_Fechenheim.txt",
+      text: ["Prüfbericht Sprinkleranlage", "Objekt: Logistikzentrum Fechenheim", "Wiederkehrende Prüfung durch Prüfsachverständigen", "Prüfdatum: {datum}", "Prüfer: Herr Yilmaz", "Ergebnis: Anlage betriebsbereit.", "Unterschrift: ______________"],
+    },
+  },
+  {
+    bereich: "frankfurt", name: "Einkaufszentrum Westpark", slug: "westpark",
+    adresse: "Westparkallee 1, 60326 Frankfurt am Main", auftraggeber: "Westpark Center GmbH", monateZurueck: 12,
+    positionen: leistungen(
+      "rolltreppe", ["aufzug", { anlage: "Glasaufzug Mall" }], "sprinkler", ["sprinklerSv", { fristVorMonaten: 5 }], "bma", ["rwa", { fristVorMonaten: -4, ...NICHT_VERGEBEN }],
+      ["rlt", { anlage: "RLT-Anlage Mall" }], "kaelte", "trinkwasser",
+    ),
+    stammdaten: {
+      "Fahrtreppen Mall": { equipmentNr: "FT-0210", baujahr: 2016, standort: "Mall, EG bis 2. OG", ansprechpartner: "Frau Becker, 069 123456" },
+      "Glasaufzug Mall": { equipmentNr: "AZ-0533", hersteller: "Schindler", baujahr: 2016, standort: "Mall Mitte, UG bis 2. OG", pruforganisation: "TÜV Hessen (ZÜS)" },
+      Sprinkleranlage: { equipmentNr: "SPR-0021", baujahr: 2016, standort: "Sprinklerzentrale UG" },
+    },
+    maengel: [{ posNr: "1.1", beschreibung: "Handlauf der Fahrtreppe 2 eingerissen, austauschen", kategorie: "geringer Mangel", stufe: "behoben", seitTagen: 33, fristInTagen: 10, angebotEur: 1280 }],
+  },
+  {
+    bereich: "frankfurt", name: "Bürocampus Niederrad", slug: "niederrad",
+    adresse: "Campusallee 15, 60528 Frankfurt am Main", auftraggeber: "Campus Invest KG", objektleitung: "aydin", monateZurueck: 12,
+    positionen: leistungen(
+      "aufzug", "aufzugHp", "bma", "tueren", ["rlt", { anlage: "RLT-Anlage Haus A" }], ["rlt", { anlage: "RLT-Anlage Haus B" }], "heizung",
+      ["trinkwasser", { anlage: "Trinkwasseranlage Haus A", offen: true, fristVorMonaten: 1 }], ["trinkwasser", { anlage: "Trinkwasseranlage Haus B", fristVorMonaten: -1 }],
+    ),
+    maengel: [{ posNr: "2.1", beschreibung: "Drei Rauchmelder im 2. OG verschmutzt, tauschen", kategorie: "geringer Mangel", stufe: "angebot", seitTagen: 21, fristInTagen: 40 }],
+    prueffall: {
+      tage: 9, nu: 3, dateiname: "Laborbefund_Trinkwasser_Niederrad.txt",
+      text: ["Laborbefund Trinkwasser", "Objekt: Bürocampus Niederrad", "Legionellenuntersuchung nach TrinkwV, 6 Probenahmestellen", "Prüfdatum: {datum}", "Prüfer: Dr. Roth", "Ergebnis: alle Proben unter dem technischen Maßnahmenwert.", "Unterschrift: Dr. Roth"],
+    },
+  },
+  {
+    bereich: "frankfurt", name: "Hotel Ostend", slug: "ostend",
+    adresse: "Hafenpromenade 22, 60314 Frankfurt am Main", auftraggeber: "Ostend Hotelbetriebs GmbH", objektleitung: "wolf", monateZurueck: 11,
+    positionen: leistungen("aufzug", "bma", "loescher", "notlicht", ["rlt", { anlage: "RLT-Anlage Küche" }], "heizung", "trinkwasser"),
+  },
+  {
+    bereich: "frankfurt", name: "Wohnanlage Riedberg", slug: "riedberg",
+    adresse: "Am Hügelpark 3–9, 60438 Frankfurt am Main", auftraggeber: "Wohnbau Riedberg eG", objektleitung: "wolf", monateZurueck: 10,
+    positionen: leistungen("aufzug", "rwa", "heizung", "trinkwasser", "hebeanlage", ["tor", { anlage: "Garagentor Tiefgarage" }]),
+  },
+
+  // Bereich Wiesbaden: läuft, ein Objekt zum Beobachten
+  {
+    bereich: "wiesbaden", name: "Filiale Wiesbaden Wilhelmstraße", slug: "wilhelmstrasse",
+    adresse: "Wilhelmstraße 40, 65183 Wiesbaden", auftraggeber: "Bank AG – Corporate FM", objektleitung: "lorenz", monateZurueck: 10,
+    positionen: LV_POSITIONEN_FILIALE,
+  },
+  {
+    bereich: "wiesbaden", name: "Technologiepark Kastel", slug: "technologiepark-kastel",
+    adresse: "Forschungsstraße 5, 55252 Wiesbaden", auftraggeber: "TP Kastel Verwaltungs GmbH", objektleitung: "fuchs", monateZurueck: 12,
+    positionen: leistungen(
+      "aufzug", ["bma", { offen: true, fristVorMonaten: 1 }], "loescher", ["dguv", { fristVorMonaten: -2, ...NICHT_VERGEBEN }],
+      ["rlt", { anlage: "RLT-Anlage Labortrakt", offen: true, fristVorMonaten: 1 }], "kaelte", "heizung", "trinkwasser",
+    ),
+  },
+  {
+    bereich: "wiesbaden", name: "Verwaltungsgebäude Biebrich", slug: "biebrich",
+    adresse: "Rheingaublick 12, 65203 Wiesbaden", auftraggeber: "Versorgungswerk Biebrich", objektleitung: "lorenz", monateZurueck: 12,
+    positionen: leistungen("aufzug", ["aufzugHp", { letzteVorMonaten: 12 }], "bma", "tueren", "notlicht", "dguv", "heizung"),
+    maengel: [{ posNr: "2.2", beschreibung: "Feststellanlage 1. OG löst verzögert aus", kategorie: "erheblicher Mangel", stufe: "nachpruefung", seitTagen: 95, fristInTagen: -30, angebotEur: 740 }],
+  },
+  {
+    bereich: "wiesbaden", name: "Seniorenresidenz Sonnenberg", slug: "sonnenberg",
+    adresse: "Burgwiesenweg 4, 65191 Wiesbaden", auftraggeber: "Residenz Sonnenberg gGmbH", objektleitung: "fuchs", monateZurueck: 12,
+    positionen: leistungen("aufzug", "bma", "rwa", "notlicht", "nea", "trinkwasser", "hebeanlage"),
+  },
+  {
+    bereich: "wiesbaden", name: "Ärztehaus Schierstein", slug: "schierstein",
+    adresse: "Hafenblick 7, 65201 Wiesbaden", auftraggeber: "Ärztehaus Schierstein GbR", objektleitung: "lorenz", monateZurueck: 9,
+    positionen: leistungen("aufzug", "loescher", "dguv", ["rlt", { anlage: "RLT-Anlage OP-Bereich" }], "trinkwasser"),
+  },
+
+  // Bereich Darmstadt: holt auf, ein Objekt zum Eingreifen, eines zum Beobachten
+  {
+    bereich: "darmstadt", name: "Laborgebäude Darmstadt Nord", slug: "laborgebaeude-nord",
+    adresse: "Institutsweg 30, 64293 Darmstadt", auftraggeber: "Analytik Nord GmbH", objektleitung: "vogel", monateZurueck: 12,
+    positionen: leistungen(
+      ["aufzug", { fristVorMonaten: -2, ...NICHT_VERGEBEN }], ["bma", { offen: true, fristVorMonaten: 1 }], ["sprinkler", { offen: true, fristVorMonaten: 2 }], ["rwa", { fristVorMonaten: -5, ...NICHT_VERGEBEN }],
+      ["dguv", { offen: true, fristVorMonaten: 1 }], "usv", ["rlt", { anlage: "RLT-Anlage Labor" }], ["trinkwasser", { offen: true, fristVorMonaten: 1 }],
+    ),
+    maengel: [{ posNr: "2.1", beschreibung: "Brandmeldezentrale: Akkus unter Sollkapazität, Zentrale nachrüsten", kategorie: "erheblicher Mangel", stufe: "freigabe", seitTagen: 26, fristInTagen: 30, angebotEur: 7900 }],
+  },
+  {
+    bereich: "darmstadt", name: "Berufsschulzentrum Bürgerpark", slug: "berufsschulzentrum",
+    adresse: "Schulstraße 18, 64289 Darmstadt", auftraggeber: "Schulträger Darmstadt", objektleitung: "braun", monateZurueck: 12,
+    positionen: leistungen("aufzug", ["bma", { offen: true, fristVorMonaten: 1 }], ["tueren", { fristVorMonaten: -3, ...NICHT_VERGEBEN }], "notlicht", "blitz", "heizung", "trinkwasser"),
+    maengel: [{ posNr: "2.1", beschreibung: "Handfeuermelder Werkstatt 2 ohne Scheibe", kategorie: "geringer Mangel", stufe: "freimeldung", seitTagen: 60, fristInTagen: 5, angebotEur: 160 }],
+  },
+  {
+    bereich: "darmstadt", name: "Rechenzentrum Weiterstadt", slug: "rechenzentrum-weiterstadt",
+    adresse: "Datenstraße 2, 64331 Weiterstadt", auftraggeber: "Südhessen Data GmbH", objektleitung: "vogel", monateZurueck: 12,
+    positionen: leistungen("bma", "usv", "nea", "blitz", "kaelte", ["rlt", { anlage: "RLT-Anlage Serverräume" }]),
+  },
+  {
+    bereich: "darmstadt", name: "Bürohaus Rheinstraße", slug: "rheinstrasse",
+    adresse: "Rheinstraße 210, 64295 Darmstadt", auftraggeber: "Rheinstraße Objekt KG", objektleitung: "braun", monateZurueck: 11,
+    positionen: leistungen("aufzug", "loescher", "bma", "dguv", "heizung", ["tor", { anlage: "Rolltor Tiefgarage" }]),
+  },
+  {
+    bereich: "darmstadt", name: "Produktionshalle Griesheim", slug: "griesheim",
+    adresse: "Werkring 11, 64347 Griesheim", auftraggeber: "Feinwerk Griesheim GmbH", objektleitung: "vogel", monateZurueck: 10,
+    positionen: leistungen("sprinkler", "loescher", "dguv", ["tor", { anlage: "Hallentore (6 Stück)" }], "heizung"),
+  },
+  {
+    bereich: "darmstadt", name: "Sporthalle Arheilgen", slug: "arheilgen",
+    adresse: "Am Sportfeld 1, 64291 Darmstadt", auftraggeber: "Sportstätten Arheilgen e. V.", objektleitung: "braun", monateZurueck: 9,
+    positionen: leistungen("rwa", "notlicht", ["rlt", { anlage: "RLT-Anlage Halle" }], "trinkwasser"),
+  },
+];

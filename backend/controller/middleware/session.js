@@ -10,7 +10,9 @@ export default session({
   cookie: {
     sameSite: "strict",
     httpOnly: true,
-    secure: process.env.COOKIE_SECURE === "true", // nur über HTTPS senden (beim Hosting gesetzt)
+    // Über HTTPS nur verschlüsselt senden. „auto“ richtet sich nach der Anfrage; hinter Proxys braucht das TRUST_PROXY
+    // und X-Forwarded-Proto (nginx reicht den Wert eines vorgeschalteten HTTPS-Proxys weiter).
+    secure: "auto",
     maxAge: 1000 * 60 * 60 * 8, // ein Arbeitstag
   },
 });

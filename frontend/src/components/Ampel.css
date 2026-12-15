@@ -17,9 +17,12 @@
 .ampel--gruen { color: var(--gruen); }
 .ampel--gelb { color: var(--gelb); }
 .ampel--rot { color: var(--rot); }
+.ampel--blau { color: var(--blau); }
 .ampel--grau { color: var(--grau); }
 
 .ampel--gruen .ampel__punkt { background: var(--gruen); box-shadow: 0 0 8px var(--gruen); }
 .ampel--gelb .ampel__punkt { background: var(--gelb); box-shadow: 0 0 8px var(--gelb); }
 .ampel--rot .ampel__punkt { background: var(--rot); box-shadow: 0 0 8px var(--rot); }
-.ampel--grau .ampel__punkt { background: var(--grau); }
+.ampel--blau .ampel__punkt { background: var(--blau); }
+/* in Zukunft: nur ein Ring, noch nichts zu tun */
+.ampel--grau .ampel__punkt { background: transparent; border: 2px solid var(--grau); box-sizing: border-box; }

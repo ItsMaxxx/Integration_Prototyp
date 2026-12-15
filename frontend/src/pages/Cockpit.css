@@ -1,0 +1,71 @@
+.cockpit h1 { font-size: 1.5rem; }
+.raster--3 { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.text-gruen { color: #9ee8c4; font-weight: 600; }
+.text-gelb { color: var(--gelb); font-weight: 600; }
+.text-leise { color: var(--text-leise); }
+
+
+.objekttabelle th { white-space: normal; vertical-align: bottom; }
+.objekttabelle td:first-child { min-width: 210px; }
+.objekttabelle td.zahlspalte { white-space: nowrap; }
+.zeile--gewaehlt td { background: rgba(74, 163, 255, 0.1); }
+.zeile--summe td { border-top: 2px solid var(--karte-rand); }
+
+.objektbalken { display: flex; flex-direction: column; gap: 0.55rem; margin: 0.75rem 0 1rem; }
+.objektbalken__zeile { display: grid; grid-template-columns: minmax(130px, 40%) 1fr 2rem; gap: 0.75rem; align-items: center; font-size: 0.9rem; }
+.objektbalken__spur { height: 14px; border-left: 1px solid #2a4458; }
+.objektbalken__spur > span { display: block; height: 100%; background: var(--rot); border-radius: 0 4px 4px 0; }
+
+.matrix td { vertical-align: middle; }
+.matrix__zelle {
+  display: block;
+  min-height: 38px;
+  line-height: 38px;
+  text-align: center;
+  border-radius: 6px;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(var(--matrix-farbe), var(--staerke));
+}
+.matrix--ueberfaellig { --matrix-farbe: 255, 100, 100; }
+.matrix--nicht-beauftragt { --matrix-farbe: 245, 196, 81; }
+a.matrix__zelle:hover { outline: 2px solid var(--text); outline-offset: -2px; text-decoration: none; }
+.matrix__zelle--kraeftig { color: #04121d; }
+.matrix__zelle--leer { background: rgba(255, 255, 255, 0.03); color: var(--grau); font-weight: 400; }
+
+.faelle { list-style: none; margin: 0; padding: 0; }
+.faelle li { display: flex; align-items: flex-start; gap: 0.8rem; flex-wrap: wrap; padding: 0.9rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.faelle li:last-child { border-bottom: 0; }
+.faelle__punkt { width: 12px; height: 12px; border-radius: 50%; margin-top: 0.3rem; flex: none; }
+.faelle__punkt--rot { background: var(--rot); }
+.faelle__punkt--gelb { background: var(--gelb); }
+.faelle__punkt--blau { background: var(--blau); }
+.faelle__punkt--gruen { background: var(--gruen); }
+.faelle__text { flex: 1 1 320px; line-height: 1.5; }
+.objektbalken__spur--blau > span { background: var(--blau); }
+
+/* Summentabellen der Termine */
+.plan th, .plan td { padding-inline: 0.45rem; }
+.plan td:first-child { min-width: 190px; }
+.plan__leer { color: var(--grau); }
+.plan__luecke { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border-radius: 5px; background: rgba(245, 196, 81, 0.2); color: var(--gelb); font-weight: 700; text-align: center; }
+
+/* Knopf, der wie ein Link aussieht (setzt einen Filter) */
+.textknopf { font: inherit; text-align: left; padding: 0; border: 0; background: none; color: var(--blau); cursor: pointer; }
+.textknopf:hover { text-decoration: underline; }
+
+/* Kartenkopf mit Überschrift links und Umschalter rechts */
+.karte__kopfzeile { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; }
+.karte__kopfzeile h2 { margin: 0; }
+
+/* Sortierbare Spaltenköpfe */
+.sortierkopf { font: inherit; font-weight: inherit; color: inherit; text-align: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.sortierkopf:hover { color: var(--text); text-decoration: underline; }
+.sortierkopf--aktiv { color: var(--text); }
+.sortierkopf--aktiv::after { content: ' ▼'; font-size: 0.7em; }
+
+/* Anklickbare Monatszahl der Vorschau: Zeile und Fälligkeitsmonat werden in der Adresse gesetzt */
+.plan__monat { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border-radius: 5px; text-align: center; font-weight: 700; text-decoration: underline dotted; }
+.plan__monat.plan__luecke { color: var(--gelb); }
+.plan__monat[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }

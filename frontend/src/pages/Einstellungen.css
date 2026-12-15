@@ -1,0 +1,17 @@
+.einstellungen__karte { display: flex; flex-direction: column; gap: 0.8rem; max-width: 760px; }
+.einstellungen__karte h2 { margin: 0; }
+.stepper { display: inline-flex; align-items: center; gap: 0.4rem; }
+.stepper .btn { min-width: 44px; min-height: 44px; justify-content: center; font-size: 1.2rem; }
+.stepper__wert { min-width: 3rem; text-align: center; font-size: 1.8rem; font-weight: 700; }
+.einstellungen__wirkung { margin: 0; padding: 0.7rem 0.9rem; border-radius: 8px; background: rgba(245, 196, 81, 0.08); border: 1px solid rgba(245, 196, 81, 0.35); }
+.einstellungen__check,
+.einstellungen__radio { flex-direction: row; align-items: center; gap: 0.5rem; font-size: 0.95rem; color: var(--text); cursor: pointer; }
+.einstellungen__check input,
+.einstellungen__radio input[type='radio'] { width: 20px; height: 20px; accent-color: var(--akzent); }
+.einstellungen__check--block,
+.einstellungen__radio--block { align-items: flex-start; padding: 0.5rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.einstellungen__radio--block input:not([type='radio']) { margin-top: 0.4rem; width: min(100%, 460px); }
+.einstellungen__regeln summary { cursor: pointer; font-weight: 600; }
+
+.einstellungen__ziel { flex-direction: row; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; color: var(--text); font-size: 0.95rem; }
+.einstellungen__ziel input { width: 170px; text-align: right; }

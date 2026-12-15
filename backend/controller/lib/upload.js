@@ -4,6 +4,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
+import { dateiTyp } from "./dateityp.js";
 
 const uploadRoot = path.resolve(process.env.UPLOAD_DIR);
 
@@ -32,6 +33,28 @@ function filter(erlaubt) {
 }
 
 const limits = { fileSize: 20 * 1024 * 1024 };
+
+
+// Zeigt eine hochgeladene Datei im Browser an. nosniff: Der Browser rät keinen anderen Typ. Bilder und Text laufen
+// zusätzlich in einer Sandbox ohne Skripte; PDFs nicht, weil der PDF-Betrachter der Browser in der Sandbox nicht startet.
+export function sendeDatei(res, pfad, dateiname) {
+  if (!pfad || !path.resolve(pfad).startsWith(uploadRoot + path.sep) || !fs.existsSync(pfad)) {
+    return res.status(404).json({ success: false, message: "Datei nicht gefunden." });
+  }
+  const typ = dateiTyp(pfad);
+  const anzeigen = ["application/pdf", "image/png", "image/jpeg", "text/plain; charset=utf-8"].includes(typ);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (typ !== "application/pdf") res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+  res.setHeader("Content-Disposition", `${anzeigen ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(dateiname || "datei")}`);
+  res.type(typ);
+  res.sendFile(path.resolve(pfad));
+}
+
+// Löscht die Dateien einer Anfrage wieder, z. B. wenn sie nach dem Upload abgewiesen wird
+export function entferneUploads(req) {
+  const dateien = [...(req.files || []), ...(req.file ? [req.file] : [])];
+  for (const d of dateien) fs.rm(d.path, { force: true }, () => {});
+}
 // Browser senden Dateinamen als UTF-8 – sonst werden Umlaute als latin1 gelesen
 const defParamCharset = "utf8";
 
@@ -47,7 +70,10 @@ export const protokollUpload = multer({
 export function handleUpload(middleware) {
   return (req, res, next) => {
     middleware(req, res, (err) => {
-      if (err) return res.status(400).json({ success: false, message: err.message });
+      if (err) {
+        entferneUploads(req);
+        return res.status(400).json({ success: false, message: err.message });
+      }
       next();
     });
   };

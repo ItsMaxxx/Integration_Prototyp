@@ -26,3 +26,6 @@
 .kennzahl--gruen .kennzahl__wert { color: var(--gruen); }
 .kennzahl--gelb .kennzahl__wert { color: var(--gelb); }
 .kennzahl--rot .kennzahl__wert { color: var(--rot); }
+
+.kennzahl--link { display: block; color: inherit; }
+.kennzahl--link:hover { text-decoration: none; border-color: rgba(255, 255, 255, 0.25); }

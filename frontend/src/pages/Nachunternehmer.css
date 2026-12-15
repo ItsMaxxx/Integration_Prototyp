@@ -1,0 +1,8 @@
+.puenktlich { display: flex; align-items: center; gap: 0.6rem; min-width: 190px; font-variant-numeric: tabular-nums; }
+.puenktlich__spur { position: relative; flex: 1; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.07); }
+/* Ziel 95 % als gestrichelte Marke */
+.puenktlich__spur::after { content: ''; position: absolute; left: 95%; top: -4px; bottom: -4px; border-left: 1px dashed #a9bccd; }
+.puenktlich__balken { display: block; height: 100%; border-radius: 5px; }
+.puenktlich__balken--rot { background: var(--rot); }
+.puenktlich__balken--gelb { background: var(--gelb); }
+.puenktlich__balken--gruen { background: var(--gruen); }

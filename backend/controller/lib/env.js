@@ -17,5 +17,12 @@ export function checkAllEnv() {
     return true;
   }
 
+  // Mit dem Platzhalter aus .env.example oder einem kurzen Wert ließen sich Sitzungs-Cookies fälschen
+  const secret = process.env.SESSION_SECRET.trim();
+  if (secret.length < 32 || secret.startsWith("bitte-")) {
+    console.error(styleText("red", "SESSION_SECRET ist zu kurz oder noch der Platzhalter. Bitte einen zufälligen Wert mit mindestens 32 Zeichen setzen (Befehl in .env.example)."));
+    return true;
+  }
+
   return false;
 }

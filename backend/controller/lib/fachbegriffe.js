@@ -2,7 +2,7 @@
 
 // Fachvokabular des technischen FM.
 // Jede Gruppe fasst Synonyme/Abkürzungen zusammen, damit "BMA" im Protokoll
-// auch zur LV-Position "Brandmeldeanlage" passt.
+// auch zur LV-Position "Brandmeldeanlage" passt. ART_SIGNALE unterscheidet Wartung und SV-Prüfung.
 
 export const BEGRIFFSGRUPPEN = [
   { schluessel: "aufzug", begriffe: ["aufzug", "aufzüge", "aufzugsanlage", "personenaufzug", "lastenaufzug", "fahrstuhl", "fördertechnik"] },
@@ -54,6 +54,66 @@ export function findeOrtszusaetze(text) {
   return ORTSZUSAETZE.filter((z) => new RegExp(`[^a-zäöüß]${escapeRegex(z)}[^a-zäöüß]`).test(t));
 }
 
+// Art einer Pflicht: Wartung im Turnus oder SV-Prüfung (Sachverständige/Sachkundige) im Prüfintervall.
+// SV-Signale gehen vor, weil Wartungsprotokolle oft „nächste Hauptprüfung“ erwähnen, SV-Berichte aber selten „Wartung“.
+export const ART_SIGNALE = {
+  sv_pruefung: [
+    /hauptprüfung/, /zwischenprüfung/, /abnahmeprüfung/, /sachverständig/, /sachkundig/, /prüfsachverständig/,
+    /(^|[^a-zäöüß])züs([^a-zäöüß]|$)/, /(^|[^a-zäöüß])tüv([^a-zäöüß]|$)/, /dekra/, /überwachungsstelle/,
+    /wiederkehrende prüfung/, /instandhaltungsprüfung/, /(^|\s)prüfung nach/,/e-check/, /prüfbescheinigung/,
+  ],
+  wartung: [
+    /wartung/, /gewartet/, /inspektion/, /filterwechsel/, /probelauf/, /funktionsprüfung/, /instandhaltung([^s]|$)/,
+    /reinigung/, /schmierung/,
+  ],
+};
+
+function zaehleSignale(text, art) {
+  return ART_SIGNALE[art].filter((re) => re.test(text)).length;
+}
+
+// LV-Import: Art aus der Leistungsbeschreibung ableiten (Hauptprüfung, Sachkundigenprüfung → sv_pruefung)
+export function erkenneArt(leistung, anlage = "") {
+  const t = normalisiere(leistung || anlage);
+  if (zaehleSignale(t, "sv_pruefung") > 0) return "sv_pruefung";
+  if (zaehleSignale(t, "wartung") > 0) return "wartung";
+  return "sonstiges";
+}
+
+// Protokoll: ist es ein Wartungs- oder ein SV-Prüfbericht? null, wenn kein eindeutiges Signal.
+// Bei Signalen beider Arten entscheidet der Kopf (Titel) des Berichts.
+export function findeArtSignal(text) {
+  const t = normalisiere(text);
+  const sv = zaehleSignale(t, "sv_pruefung");
+  const wartung = zaehleSignale(t, "wartung");
+  if (sv > 0 && wartung === 0) return "sv_pruefung";
+  if (wartung > 0 && sv === 0) return "wartung";
+  if (sv === 0 && wartung === 0) return null;
+  const kopf = normalisiere(
+    String(text || "")
+      .split(/\r?\n/)
+      .filter((z) => z.trim())
+      .slice(0, 3)
+      .join(" "),
+  );
+  const svKopf = zaehleSignale(kopf, "sv_pruefung");
+  const wartungKopf = zaehleSignale(kopf, "wartung");
+  if (svKopf > wartungKopf) return "sv_pruefung";
+  if (wartungKopf > svKopf) return "wartung";
+  return null;
+}
+
+// Equipment-Nr. als eigenständiges Token im Text finden; Trennzeichen dürfen abweichen (AZ-0417 = AZ 0417 = AZ0417)
+export function enthaeltEquipmentNr(text, equipmentNr) {
+  const teile = String(equipmentNr || "")
+    .toLowerCase()
+    .split(/[^a-z0-9äöüß]+/)
+    .filter(Boolean);
+  if (teile.length === 0 || teile.join("").length < 4) return false;
+  const muster = teile.map(escapeRegex).join("[\\s\\-/._]*");
+  return new RegExp(`(^|[^a-z0-9äöüß])${muster}([^a-z0-9äöüß]|$)`, "i").test(String(text || "").toLowerCase());
+}
+
 // Normen/Rechtsgrundlagen erkennen (DIN, VDE, DGUV, BetrSichV, VDI, TrinkwV …)
 const NORM_REGEX =
   /\b(DIN(?:\s?EN)?(?:\s?ISO)?\s?\d{2,5}(?:[-–]\d+)*|VDE\s?\d{4}(?:[-–]\d+)*|DGUV\s?(?:Vorschrift|Regel|Information|V)?\s?\d+(?:[.-]\d+)*|BetrSichV(?:\s?§\s?\d+)?|TrinkwV(?:\s?§\s?\d+)?|VDI\s?\d{4}|ASR\s?A\d(?:\.\d+)?|VdS\s?\d+|ArbStättV|PrüfVO|GEG)/gi;
@@ -85,9 +145,9 @@ export function zyklusInMonate(wert) {
   for (const [re, monate] of tabelle) if (re.test(t)) return monate;
 
   // "6 Monate", "12 M", "24"
-  const monate = t.match(/(\d+)\s*(monate|monat|mon|m)\b/);
+  const monate = t.match(/(?<!\d)(\d{1,4})\s{0,3}(monate|monat|mon|m)\b/);
   if (monate) return parseInt(monate[1], 10);
-  const jahre = t.match(/(\d+)\s*(jahre|jahr|j)\b/);
+  const jahre = t.match(/(?<!\d)(\d{1,3})\s{0,3}(jahre|jahr|j)\b/);
   if (jahre) return parseInt(jahre[1], 10) * 12;
   if (/^\d+$/.test(t.trim())) return parseInt(t, 10);
   return null;

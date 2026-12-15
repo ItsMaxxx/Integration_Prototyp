@@ -186,6 +186,7 @@ textarea:focus {
   outline: 2px solid rgba(61, 220, 151, 0.4);
   border-color: var(--akzent);
 }
+input[type='date'] { color-scheme: dark; }
 select option {
   background: var(--bg-2);
 }
@@ -277,6 +278,11 @@ td select {
   background: rgba(255, 100, 100, 0.15);
   color: var(--rot);
 }
+.chip--grau {
+  /* ohne Plan: kein Zustand, sondern eine Lücke; gestrichelt statt farbig */
+  background: transparent;
+  border: 1px dashed var(--text-leise);
+}
 .chip--blau {
   background: rgba(74, 163, 223, 0.15);
   color: var(--blau);
@@ -308,3 +314,78 @@ td select {
     grid-template-columns: 1fr;
   }
 }
+
+/* --- v2: gemeinsame Bausteine der Seiten --- */
+.rahmen__seite .seite { padding-top: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.rahmen__seite .seite__kopf { margin-bottom: 0; }
+.text-rot { color: #ff9a9a; font-weight: 600; white-space: nowrap; }
+.zahlspalte { text-align: right; font-variant-numeric: tabular-nums; }
+th.zahlspalte { text-align: right; }
+
+/* Filterleiste: Segmente in einer Zeile über Liste oder Diagramm */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--karte-rand);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.15);
+  margin-bottom: 0.75rem;
+}
+.filter__wahl { flex-direction: row; align-items: center; gap: 0.5rem; font-size: 0.75rem; font-weight: 600; }
+.filter__wahl select, .filter__wahl input { font-size: 0.88rem; min-height: 36px; background: transparent; border-color: #2a4458; }
+.filter__rechts { margin-left: auto; font-weight: 600; }
+.segmente { display: inline-flex; align-items: center; flex-wrap: wrap; }
+.segmente__titel { font-size: 0.75rem; font-weight: 600; color: var(--text-leise); margin-right: 0.5rem; }
+.segment {
+  font: inherit;
+  font-size: 0.88rem;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  background: transparent;
+  color: #c4d3e0;
+  border: 1px solid #2a4458;
+  margin-left: -1px;
+  cursor: pointer;
+}
+.segmente__titel + .segment { border-radius: 8px 0 0 8px; margin-left: 0; }
+.segment:last-child { border-radius: 0 8px 8px 0; }
+.segmente__titel + .segment:last-child { border-radius: 8px; }
+.segment:hover { color: #fff; }
+.segment--aktiv { background: rgba(61, 220, 151, 0.16); border-color: var(--akzent); color: var(--text); font-weight: 600; position: relative; }
+
+/* Banner: Hinweise dort, wo man arbeitet (Prüffälle, Entwurf) */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  border: 1px solid;
+}
+.banner > span:nth-child(2) { flex: 1 1 280px; }
+.banner--blau { background: rgba(74, 163, 223, 0.1); border-color: rgba(74, 163, 223, 0.45); }
+.banner--gelb { background: rgba(245, 196, 81, 0.1); border-color: rgba(245, 196, 81, 0.5); }
+.banner--gruen { background: rgba(61, 220, 151, 0.1); border-color: rgba(61, 220, 151, 0.45); }
+.kennzahl--blau .kennzahl__wert { color: var(--blau); }
+.upload-link { display: block; word-break: break-all; padding: 0.5rem 0.6rem; margin: 0.5rem 0; border-radius: 8px; background: rgba(0, 0, 0, 0.25); font-size: 0.82rem; }
+.fehlerseite { max-width: 640px; }
+.fehlerseite .karte { display: flex; flex-direction: column; gap: 0.75rem; align-items: flex-start; }
+
+.btn--gross { padding: 0.7rem 1.3rem; font-size: 1rem; min-height: 44px; }
+.monatszeile td {
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--blau);
+  padding-top: 1rem;
+  border-bottom: 1px solid rgba(74, 163, 223, 0.25);
+}
+tbody tr.monatszeile:hover { background: transparent; }
+
+tr.zeile--markiert td { background: rgba(245, 196, 81, 0.12); }
+tr.zeile--markiert td:first-child { box-shadow: inset 3px 0 0 var(--gelb); }

@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "concurrently -n backend,frontend -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w frontend",
-    "samples": "npm run samples -w backend"
+    "samples": "npm run samples -w backend",
+    "test": "npm run test -w backend"
   },
   "devDependencies": {
     "concurrently": "^10.0.5"

@@ -10,6 +10,7 @@ dotenv.config({ path: path.resolve(__dirname, "../../.env"), override: false, qu
 // override: false -> Variablen aus docker-compose (environment) haben Vorrang vor der .env
 
 import { checkAllEnv } from "./lib/env.js";
+import { hostVon } from "./lib/oberflaeche.js";
 if (checkAllEnv()) {
   throw new Error("Fehlende oder ungültige ENV-Variablen in der .env-Datei.");
 }
@@ -29,24 +30,53 @@ const { default: positionenRouter } = await import("./routes/positionen.js");
 const { default: protokolleRouter } = await import("./routes/protokolle.js");
 const { default: nachunternehmerRouter } = await import("./routes/nachunternehmer.js");
 const { default: portalRouter } = await import("./routes/portal.js");
-const { seedDemoBenutzer } = await import("../model/authModel.js");
+const { default: adressenRouter } = await import("./routes/adressen.js");
+const { default: einstellungenRouter } = await import("./routes/einstellungen.js");
+const { default: anlagenRouter } = await import("./routes/anlagen.js");
+const { default: cockpitRouter } = await import("./routes/cockpit.js");
+const { default: maengelRouter } = await import("./routes/maengel.js");
+const { default: berichteRouter } = await import("./routes/berichte.js");
+const { seedDemoBenutzer, seedDemoRollen } = await import("../model/authModel.js");
 const { seedDemo } = await import("../scripts/seed.js");
 const claude = await import("./lib/claude.js");
+const mail = await import("./lib/mail.js");
+const { starteJob } = await import("../model/erinnerungModel.js");
 
 // Beim ersten Start: Demo-Benutzer + Demo-Objekte anlegen
 seedDemoBenutzer();
 seedDemo();
+seedDemoRollen();
 
 const app = express();
+
+// Schreibende Anfragen nur von der eigenen Adresse. Browser senden bei POST, PUT, PATCH und DELETE den Kopf Origin;
+// passt er nicht zum Host, kommt die Anfrage von einer fremden Seite (Cross-Site Request Forgery).
+function nurEigeneSeite(req, res, next) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+  const origin = req.get("origin");
+  if (!origin) return next();
+  let hostname = null;
+  try {
+    hostname = new URL(origin).hostname;
+  } catch {
+    // „null“ oder unlesbar: abweisen
+  }
+  if (hostname && hostname === hostVon(req)) return next();
+  res.status(403).json({ success: false, message: "Anfrage von einer fremden Seite abgewiesen." });
+}
 // Hoster wie Render geben den Port über PORT vor; lokal/docker-compose gilt APP_PORT
 const port = process.env.PORT || process.env.APP_PORT;
 
-// Hinter nginx: echte Client-IP für das Rate-Limiting
-app.set("trust proxy", 1);
+// Hinter nginx: echte Client-IP für das Rate-Limiting. TRUST_PROXY = Zahl der Proxys davor (docker-compose: 1, mit einem
+// weiteren Proxy für HTTPS davor: 2). Ohne Proxy bleibt es aus, sonst könnte jeder per X-Forwarded-For eine neue Adresse
+// vortäuschen und die Sperren für Fehlversuche umgehen.
+const proxys = Number(process.env.TRUST_PROXY) || 0;
+if (proxys > 0) app.set("trust proxy", proxys);
+app.disable("x-powered-by");
 
-// Middleware, um JSON-Daten aus dem Frontend lesen zu können
+// Nur JSON (und Multipart für Uploads): Ein Formular einer fremden Seite kommt so gar nicht erst an
 app.use(express.json({ limit: "2mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(nurEigeneSeite);
 app.use(sessionMiddleware);
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
@@ -54,12 +84,18 @@ app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 // Router einhängen
 app.use(authRouter);            // Login, Logout, Session-Check
 app.use(dashboardRouter);       // Portfolio, Eskalationen, Northstar
-app.use(objekteRouter);         // Objekte + Detail (Positionen, Jahresplan)
+app.use(objekteRouter);         // Objekte + Detail (Anlagen, Termine), Termine, Vorschau
 app.use(lvRouter);              // LV-Ingestion
 app.use(positionenRouter);      // Disposition intern/extern
-app.use(protokolleRouter);      // Nachweis-Engine, Prüf-Warteschlange, Mängel
+app.use(protokolleRouter);      // Nachweis-Engine, Prüffälle
 app.use(nachunternehmerRouter); // Stammdaten Nachunternehmer
 app.use(portalRouter);          // Upload-Portal ohne Login
+app.use(adressenRouter);        // Adressen auflösen, Zähler für Navigation
+app.use(einstellungenRouter);   // persönliche Einstellungen (Vorwarnzeit, Startseite)
+app.use(anlagenRouter);         // Anlage mit Stammdaten, Vorwarnzeit je Leistung
+app.use(cockpitRouter);         // Cockpits und Kennzahlen für Niederlassungs- und Bereichsleitung
+app.use(maengelRouter);         // Mängel mit Statuskette und Freigabe
+app.use(berichteRouter);        // Rückblick und Ausblick
 
 // Unbekannte API-Routen als JSON beantworten
 app.use("/api", (req, res) => res.status(404).json({ success: false, message: "Endpunkt nicht gefunden." }));
@@ -75,6 +111,9 @@ if (process.env.FRONTEND_DIR) {
 
 // Letzte Absicherung: unerwartete Fehler als JSON statt Stacktrace
 app.use((err, req, res, next) => {
+  // Unlesbares JSON oder zu großer Rumpf: Fehler der Anfrage, nicht des Servers
+  if (err.type === "entity.parse.failed") return res.status(400).json({ success: false, message: "Die Anfrage ist kein gültiges JSON." });
+  if (err.type === "entity.too.large") return res.status(413).json({ success: false, message: "Die Anfrage ist zu groß." });
   console.error(styleText("red", "Unerwarteter Fehler: " + err.message));
   res.status(500).json({ success: false, message: "Interner Serverfehler." });
 });
@@ -90,6 +129,8 @@ const server = app.listen(port, () => {
         : "Kein ANTHROPIC_API_KEY – LV-Extraktion und Matching laufen regelbasiert.",
     ),
   );
+  if (!mail.istAktiv()) console.log(styleText("yellow", "Kein SMTP_HOST – E-Mail-Erinnerungen stehen nur im Log."));
+  starteJob();
 });
 
 server.on("error", (err) => {

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import { MEINE } from '../lib/adresse'
 import { BEGRIFFE } from '../begriffe'
 import './Einstellungen.css'
 
@@ -18,10 +17,10 @@ export default function Einstellungen({ kontext }) {
     setDaten({ ...daten, einstellungen: antwort.einstellungen })
     setMeldung({ text: erfolg(antwort.einstellungen) })
     kontext.aktualisieren()
+    kontext.sessionLaden() // die Startseite steht in der Session
   }
 
-  const { user } = kontext.session
-  const hauptrolle = user.ansichtId === user.ansichten[0].id
+  const istObjektleitung = kontext.session.user?.rolle === 'objektleitung'
   const props = { e: daten.einstellungen, speichern, meldung, setMeldung }
   const titel = { vorwarnzeit: 'Vorwarnzeit', benachrichtigungen: 'Benachrichtigungen', startseite: 'Startseite', 'ziele-und-grenzen': 'Ziele und Grenzen' }[kontext.unterseite]
   return (
@@ -36,14 +35,9 @@ export default function Einstellungen({ kontext }) {
           </p>
         </div>
       </div>
-      {kontext.unterseite === 'vorwarnzeit' && <Vorwarnzeit {...props} />}
+      {kontext.unterseite === 'vorwarnzeit' && <Vorwarnzeit {...props} wo={istObjektleitung ? 'in Ihrem Objekt' : 'in Ihren Objekten'} />}
       {kontext.unterseite === 'benachrichtigungen' && <Benachrichtigungen {...props} texte={daten.benachrichtigungen} mailAktiv={daten.mailAktiv} />}
-      {kontext.unterseite === 'startseite' && !hauptrolle && (
-        <section className="karte einstellungen__karte">
-          <p>Nach „Ansicht als“ öffnet PROOFM immer die Übersicht der gewählten Ebene. Ihre Startseite gilt nach der Anmeldung und damit für Ihre erste Rolle. Wechseln Sie dorthin, um sie zu ändern.</p>
-        </section>
-      )}
-      {kontext.unterseite === 'startseite' && hauptrolle && <Startseite {...props} objekte={kontext.objekte} heim={kontext.session.heim} />}
+      {kontext.unterseite === 'startseite' && <Startseite {...props} rolle={kontext.session.user?.rolle} heim={kontext.session.heim} />}
       {kontext.unterseite === 'ziele-und-grenzen' && <Ziele />}
     </div>
   )
@@ -54,7 +48,7 @@ function Rueckmeldung({ meldung }) {
   return <div className={`meldung ${meldung.fehler ? 'meldung--fehler' : 'meldung--erfolg'}`} role="status">{meldung.text}</div>
 }
 
-function Vorwarnzeit({ e, speichern, meldung, setMeldung }) {
+function Vorwarnzeit({ e, wo, speichern, meldung, setMeldung }) {
   const [monate, setMonate] = useState(e.vorwarnungMonate)
   const [wartung, setWartung] = useState(e.vorwarnungWartungMonate)
   const [wirkung, setWirkung] = useState(null)
@@ -86,7 +80,7 @@ function Vorwarnzeit({ e, speichern, meldung, setMeldung }) {
       </div>
       {wirkung && (
         <p className="einstellungen__wirkung">
-          Mit {monate} {monate === 1 ? 'Monat' : 'Monaten'}{wartung ? ` (Wartungen ${wartung})` : ''} sind {wirkung.gelb} {wirkung.gelb === 1 ? 'Termin' : 'Termine'} in Ihren Objekten gelb, davon {wirkung.svPruefungen} SV-Prüfungen.
+          Mit {monate} {monate === 1 ? 'Monat' : 'Monaten'}{wartung ? ` (Wartungen ${wartung})` : ''} {wirkung.gelb === 1 ? 'ist 1 Termin' : `sind ${wirkung.gelb} Termine`} {wo} gelb, davon {wirkung.svPruefungen} {wirkung.svPruefungen === 1 ? 'SV-Prüfung' : 'SV-Prüfungen'}.
         </p>
       )}
       <p className="leise">{BEGRIFFE.vorwarnzeit.erklaerung} Was schon vergeben ist, wird nie gelb.</p>
@@ -151,16 +145,30 @@ function Benachrichtigungen({ e, texte, mailAktiv, speichern, meldung }) {
   )
 }
 
-function Startseite({ e, objekte, heim, speichern, meldung }) {
-  const optionen = [
-    ...(heim === MEINE ? [] : [[`${heim}/uebersicht`, 'Übersicht Ihrer Ebene']]),
-    [`${MEINE}/uebersicht`, 'Meine Objekte › Übersicht'],
-    [`${MEINE}/termine/vorschau?monate=6`, 'Termine › Vorschau 6 Monate'],
-    [`${MEINE}/termine/beauftragung-offen`, 'Termine › Beauftragung offen'],
-    [`${MEINE}/nachweise/prueffaelle`, 'Nachweise › Prüffälle'],
-    [`${MEINE}/nachweise/eingang`, 'Nachweise › Eingang'],
-    ...objekte.map((o) => [`${o.pfad}/uebersicht`, `${o.name} › Übersicht`]),
-  ]
+// Vorschläge je Rolle: [Adresse unter der eigenen Ebene, Titel]
+const STARTSEITEN = {
+  objektleitung: [
+    ['uebersicht', 'Übersicht'],
+    ['termine/vorschau?monate=6', 'Termine › Vorschau 6 Monate'],
+    ['termine/beauftragung-offen', 'Termine › Beauftragung offen'],
+    ['nachweise/prueffaelle', 'Nachweise › Prüffälle'],
+    ['nachweise/eingang', 'Nachweise › Eingang'],
+  ],
+  bereichsleitung: [
+    ['uebersicht', 'Übersicht'],
+    ['entscheidungen', 'Entscheidungen'],
+    ['objekte', 'Objekte › Vergleich'],
+    ['termine/ueberfaellig', 'Termine › Überfällig'],
+  ],
+  niederlassungsleitung: [
+    ['uebersicht', 'Übersicht'],
+    ['bereiche', 'Bereiche › Vergleich'],
+    ['termine/ueberfaellig', 'Termine › Überfällig'],
+  ],
+}
+
+function Startseite({ e, rolle, heim, speichern, meldung }) {
+  const optionen = STARTSEITEN[rolle].map(([pfad, titel]) => [`${heim}/${pfad}`, titel])
   const [wahl, setWahl] = useState(e.startseite)
   const eigene = !optionen.some(([pfad]) => pfad === wahl)
   return (
@@ -177,7 +185,7 @@ function Startseite({ e, objekte, heim, speichern, meldung }) {
         <input type="radio" name="startseite" checked={eigene} onChange={() => setWahl(eigene ? wahl : '/')} />
         <span>
           Eigene Adresse
-          <input value={eigene ? wahl : ''} placeholder="/meine-objekte/termine/vorschau?monate=12&art=sv" onChange={(ev) => setWahl(ev.target.value.replace(/^https?:\/\/[^/]+/, ''))} />
+          <input value={eigene ? wahl : ''} placeholder={`${heim}/termine/vorschau?monate=12&art=sv`} onChange={(ev) => setWahl(ev.target.value.replace(/^https?:\/\/[^/]+/, ''))} />
         </span>
       </label>
       <div className="zeile">

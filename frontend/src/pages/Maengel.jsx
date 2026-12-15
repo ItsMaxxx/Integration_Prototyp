@@ -3,18 +3,21 @@ import { Link } from 'react-router-dom'
 import { api, datum, euro } from '../api'
 import { baueAdresse, mitSicht } from '../lib/adresse'
 import { MANGEL_STUFEN, mangelStatusText } from '../begriffe'
+import { Objektfilter, gewaehltesObjekt, useFilter } from '../components/Leitung'
 import './Maengel.css'
 
 const FILTER = {
   offen: { titel: 'Offene Mängel', passt: (m) => m.status !== 'nachpruefung', leer: '✓ Keine offenen Mängel.' },
   freigabe: { titel: 'Warten auf Freigabe', passt: (m) => m.status === 'freigabe', leer: '✓ Kein Angebot wartet auf Freigabe.' },
+  erheblich: { titel: 'Erhebliche Mängel', passt: (m) => istErheblich(m) && m.status !== 'nachpruefung', leer: '✓ Kein erheblicher Mangel offen.' },
   erledigt: { titel: 'Erledigte Mängel', passt: (m) => m.status === 'nachpruefung', leer: 'Noch kein Mangel abgeschlossen.' },
   alle: { titel: 'Alle Mängel', passt: () => true, leer: 'Noch keine Mängel.' },
 }
 const KATEGORIEN = ['ohne Einstufung', 'geringer Mangel', 'erheblicher Mangel', 'VdS-Kategorie']
 
 const heute = () => new Date().toISOString().slice(0, 10)
-const istUeberfaellig = (m) => m.frist && m.frist < heute() && !['behoben', 'freimeldung', 'nachpruefung'].includes(m.status)
+export const istErheblich = (m) => m.kategorie === 'erheblicher Mangel'
+export const istUeberfaellig = (m) => m.frist && m.frist < heute() && !['behoben', 'freimeldung', 'nachpruefung'].includes(m.status)
 
 export function MangelChip({ status }) {
   const stufe = MANGEL_STUFEN.findIndex(([id]) => id === status)
@@ -24,15 +27,21 @@ export function MangelChip({ status }) {
 // Mängel aus Berichten als Folgeaufgaben, vom Prüfbericht bis zur bestandenen Nachprüfung.
 // Links die Liste, rechts der gewählte Mangel. Jeder hat eine eigene Adresse (…/maengel/offen/M-2026-0141).
 export default function Maengel({ kontext }) {
+  const [suche, setze] = useFilter()
   const [maengel, setMaengel] = useState(null)
   const filter = FILTER[kontext.unterseite]
   const laden = () => api(mitSicht('/api/maengel', kontext)).then((d) => setMaengel(d.maengel || []))
   useEffect(() => { laden() }, [kontext.sicht])
 
   if (!maengel) return <div className="laden">Lade Mängel …</div>
-  const liste = maengel.filter(filter.passt)
+  // Die Leitung filtert nach Objekt; die Objektleitung hat nur eines
+  const istLeitung = kontext.session.user?.rolle !== 'objektleitung'
+  const objekt = istLeitung ? gewaehltesObjekt(kontext, suche) : null
+  // Für die Leitung wartet nur, was über der Freigabegrenze liegt und noch nicht freigegeben ist
+  const passt = istLeitung && kontext.unterseite === 'freigabe' ? (m) => m.wartet_auf_leitung : filter.passt
+  const liste = maengel.filter((m) => passt(m) && (!objekt || m.objekt_id === objekt.id))
   const aktuell = kontext.kennung ? maengel.find((m) => m.nummer === kontext.kennung) : liste[0]
-  const adresse = (m) => baueAdresse(kontext.basis, 'maengel', kontext.unterseite, m.nummer)
+  const adresse = (m) => baueAdresse(kontext.basis, 'maengel', kontext.unterseite, m.nummer, { bereich: kontext.bereichWahl?.slug, objekt: objekt?.slug })
   const geaendert = () => {
     laden()
     kontext.aktualisieren()
@@ -46,6 +55,7 @@ export default function Maengel({ kontext }) {
           <p className="untertitel">Meldet ein Bericht einen Defekt, legt PROOFM einen Mangel an. Er läuft bis zur Nachprüfung durch sieben Schritte.</p>
         </div>
       </div>
+      {istLeitung && <div className="filter" style={{ marginBottom: 0 }}><Objektfilter kontext={kontext} objekt={objekt} /></div>}
       {kontext.kennung && !aktuell && <div className="meldung meldung--info">Einen Mangel {kontext.kennung} gibt es hier nicht.</div>}
       {liste.length === 0 && !aktuell ? (
         <section className="karte"><div className="leer">{filter.leer}</div></section>
@@ -105,7 +115,7 @@ function Mangel({ id, kontext, onGeaendert }) {
   const angebotOffen = stufe <= 2
   const eingabe = betrag.trim() === '' ? null : Number(betrag.replace(/\./g, '').replace(',', '.'))
   const betragGeaendert = eingabe !== mangel.angebot_eur
-  const anlagePfad = mangel.anlage_slug && kontext.objekte.find((o) => o.id === mangel.objekt_id)?.pfad
+  const anlagePfad = !istLeitung && mangel.anlage_slug && kontext.objekte.find((o) => o.id === mangel.objekt_id)?.pfad
 
   // „Weiter“ speichert eine eben eingetippte Angebotssumme gleich mit
   async function weiter() {
@@ -133,56 +143,71 @@ function Mangel({ id, kontext, onGeaendert }) {
           <span>
             <strong>Wartet auf Freigabe der Bereichsleitung.</strong> Das Angebot über {euro(mangel.angebot_eur)} liegt über der Grenze von {euro(mangel.freigabe_grenze_eur)}.
           </span>
-          {istLeitung && <button className="btn btn--primaer" onClick={() => sende(`/api/maengel/${id}/freigeben`, { method: 'POST' })}>Freigeben</button>}
+          {kontext.leitung === 'bereich' && <button className="btn btn--primaer" onClick={() => sende(`/api/maengel/${id}/freigeben`, { method: 'POST' })}>Freigeben</button>}
         </div>
       )}
       {mangel.freigegeben_am && <div className="leise">✓ Freigegeben am {datum(mangel.freigegeben_am)}{mangel.freigegeben_von_name ? ` von ${mangel.freigegeben_von_name}` : ''}</div>}
 
-      <div className="mangel__felder">
-        <label>
-          Verantwortlich
-          <input defaultValue={mangel.verantwortlich || ''} placeholder="Person oder Firma" onBlur={(e) => e.target.value !== (mangel.verantwortlich || '') && aendere({ verantwortlich: e.target.value })} />
-        </label>
-        <label>
-          Frist zur Behebung
-          <input type="date" defaultValue={mangel.frist || ''} onBlur={(e) => e.target.value !== (mangel.frist || '') && aendere({ frist: e.target.value })} />
-        </label>
-        <label>
-          Einstufung
-          <select value={mangel.kategorie || ''} onChange={(e) => aendere({ kategorie: e.target.value })}>
-            <option value="">noch offen</option>
-            {KATEGORIEN.map((k) => <option key={k}>{k}</option>)}
-          </select>
-        </label>
-        <label>
-          Angebotssumme in €
-          <input
-            value={betrag}
-            inputMode="decimal"
-            placeholder={stufe < 2 ? 'sobald das Angebot vorliegt' : ''}
-            disabled={!angebotOffen}
-            onChange={(e) => setBetrag(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && betragGeaendert && aendere({ angebotEur: eingabe })}
-          />
-        </label>
-      </div>
-      {angebotOffen && betragGeaendert && (
-        <div className="zeile">
-          <button className="btn btn--klein" onClick={() => aendere({ angebotEur: eingabe })}>Angebotssumme speichern</button>
-          {mangel.freigegeben_am && <span className="leise">Die Freigabe gilt nur für den bisherigen Betrag und verfällt dann.</span>}
-        </div>
-      )}
+      {istLeitung && fehler && <div className="meldung meldung--fehler" role="alert">{fehler}</div>}
+      {istLeitung ? (
+        <dl className="mangel__angaben">
+          {[
+            ['Objekt', mangel.objekt_name],
+            ['Verantwortlich', mangel.verantwortlich || 'noch offen'],
+            ['Frist zur Behebung', datum(mangel.frist)],
+            ['Einstufung', mangel.kategorie || 'noch offen'],
+            ['Angebotssumme', euro(mangel.angebot_eur)],
+          ].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+      ) : (
+        <>
+          <div className="mangel__felder">
+            <label>
+              Verantwortlich
+              <input defaultValue={mangel.verantwortlich || ''} placeholder="Person oder Firma" onBlur={(e) => e.target.value !== (mangel.verantwortlich || '') && aendere({ verantwortlich: e.target.value })} />
+            </label>
+            <label>
+              Frist zur Behebung
+              <input type="date" defaultValue={mangel.frist || ''} onBlur={(e) => e.target.value !== (mangel.frist || '') && aendere({ frist: e.target.value })} />
+            </label>
+            <label>
+              Einstufung
+              <select value={mangel.kategorie || ''} onChange={(e) => aendere({ kategorie: e.target.value })}>
+                <option value="">noch offen</option>
+                {KATEGORIEN.map((k) => <option key={k}>{k}</option>)}
+              </select>
+            </label>
+            <label>
+              Angebotssumme in €
+              <input
+                value={betrag}
+                inputMode="decimal"
+                placeholder={stufe < 2 ? 'sobald das Angebot vorliegt' : ''}
+                disabled={!angebotOffen}
+                onChange={(e) => setBetrag(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && betragGeaendert && aendere({ angebotEur: eingabe })}
+              />
+            </label>
+          </div>
+          {angebotOffen && betragGeaendert && (
+            <div className="zeile">
+              <button className="btn btn--klein" onClick={() => aendere({ angebotEur: eingabe })}>Angebotssumme speichern</button>
+              {mangel.freigegeben_am && <span className="leise">Die Freigabe gilt nur für den bisherigen Betrag und verfällt dann.</span>}
+            </div>
+          )}
 
-      {fehler && <div className="meldung meldung--fehler" role="alert">{fehler}</div>}
-      <div className="zeile">
-        {abgeschlossen ? (
-          <span className="chip chip--gruen">✓ Abgeschlossen: Nachprüfung bestanden</span>
-        ) : (
-          <button className="btn btn--primaer" onClick={weiter} disabled={mangel.wartet_auf_leitung}>Weiter: {MANGEL_STUFEN[stufe + 1][1]}</button>
-        )}
-        {stufe > 0 && <button className="btn" onClick={() => aendere({ status: MANGEL_STUFEN[stufe - 1][0] })}>Schritt zurück</button>}
-        {anlagePfad && <Link className="btn" to={`${anlagePfad}/anlagen/${mangel.anlage_slug}`}>Zur Anlage</Link>}
-      </div>
+          {fehler && <div className="meldung meldung--fehler" role="alert">{fehler}</div>}
+          <div className="zeile">
+            {abgeschlossen ? (
+              <span className="chip chip--gruen">✓ Abgeschlossen: Nachprüfung bestanden</span>
+            ) : (
+              <button className="btn btn--primaer" onClick={weiter} disabled={mangel.wartet_auf_leitung}>Weiter: {MANGEL_STUFEN[stufe + 1][1]}</button>
+            )}
+            {stufe > 0 && <button className="btn" onClick={() => aendere({ status: MANGEL_STUFEN[stufe - 1][0] })}>Schritt zurück</button>}
+            {anlagePfad && <Link className="btn" to={`${anlagePfad}/anlagen/${mangel.anlage_slug}`}>Zur Anlage</Link>}
+          </div>
+        </>
+      )}
 
       <div>
         <h3>Verlauf</h3>

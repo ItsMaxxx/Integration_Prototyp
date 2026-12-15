@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { api, datum, euro } from '../api'
+import { Link } from 'react-router-dom'
+import { api } from '../api'
 import { baueAdresse, mitSicht } from '../lib/adresse'
 import { BEGRIFFE, STAND, standRegel } from '../begriffe'
 import Kennzahl from '../components/Kennzahl'
+import { Bereichsfilter, Kopf, mehrzahl, nachBereich, ohneCent, quoteFarbe, quoteText, trend, useFilter } from '../components/Leitung'
 import Quotenverlauf, { reihenFarbe } from '../components/Quotenverlauf'
 import { Segmente } from './Uebersicht'
 import './Cockpit.css'
@@ -11,6 +12,7 @@ import './Cockpit.css'
 // Übersicht für Niederlassungs- und Bereichsleitung: Summen, Verläufe und Ausreißer statt einzelner Termine.
 //   Niederlassung: „Wo haben wir ein Haftungsrisiko, und wird es besser?“
 //   Bereich:       „Welches Objekt braucht mich, und wer liefert nicht?“
+// Filtert die Niederlassung auf einen Bereich, sieht sie dessen Zahlen je Objekt, aber ohne seine Entscheidungen.
 export default function Cockpit({ kontext }) {
   const [daten, setDaten] = useState(null)
   const [fehler, setFehler] = useState('')
@@ -20,45 +22,19 @@ export default function Cockpit({ kontext }) {
 
   if (fehler) return <div className="seite"><div className="meldung meldung--fehler">{fehler}</div></div>
   if (!daten) return <div className="laden">Lade Übersicht …</div>
-  const Seite = { objekte: Objekte, bereiche: Bereiche, gewerke: Gewerke, entscheidungen: Entscheidungen }[kontext.unterseite] || Kennzahlen
+  const Seite = kontext.unterseite === 'gewerke' ? Gewerke : Kennzahlen
   return <Seite kontext={kontext} daten={daten} />
 }
 
-const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`
-const ohneCent = (betrag) => euro(betrag).replace(',00', '')
-const quoteText = (q) => (q === null ? '–' : `${q} %`)
-const quoteFarbe = (q, ziele) => (q === null ? undefined : q >= ziele.zielQuote ? 'gruen' : q >= ziele.eingreifenUnter ? 'gelb' : 'rot')
-const trend = (n) => (n === null ? '–' : n === 0 ? '±0' : `${n > 0 ? '▲' : '▼'} ${Math.abs(n)}`)
 const vormonat = (n) =>
   n === null ? 'kein Vergleich zum Vormonat' : n === 0 ? 'unverändert zum Vormonat' : `${trend(n)} ${Math.abs(n) === 1 ? 'Punkt' : 'Punkte'} zum Vormonat`
-
-// Filter stehen in der Adresse; der Standardwert wird weggelassen
-function useFilter() {
-  const [suche, setSuche] = useSearchParams()
-  const setze = (schluessel, wert, standard = 'alle') => {
-    const neu = new URLSearchParams(suche)
-    if (!wert || wert === standard) neu.delete(schluessel)
-    else neu.set(schluessel, wert)
-    setSuche(neu, { replace: true })
-  }
-  return [suche, setze]
-}
-
-function Kopf({ titel, children }) {
-  return (
-    <div className="seite__kopf">
-      <div>
-        <h1>{titel}</h1>
-        <p className="untertitel">{children}</p>
-      </div>
-    </div>
-  )
-}
 
 function Kennzahlen({ kontext, daten }) {
   const { kennzahlen: k, ziele, einheit, bereiche, entscheidungenOffen } = daten
   const istNiederlassung = einheit.typ === 'niederlassung'
-  const adresse = (modul, unterseite, filter) => baueAdresse(kontext.basis, modul, unterseite, null, filter)
+  // Die Niederlassung sieht einen Bereich, ohne dessen Entscheidungen zu treffen
+  const bereichDerNiederlassung = !istNiederlassung && kontext.leitung === 'niederlassung'
+  const adresse = (modul, unterseite, filter) => baueAdresse(kontext.basis, modul, unterseite, null, { bereich: kontext.bereichWahl?.slug, ...filter })
   const svHinweis =
     k.svUeberfaellig === 0
       ? 'nichts überfällig'
@@ -70,6 +46,11 @@ function Kennzahlen({ kontext, daten }) {
         <Kopf titel={`${einheit.name}: Nachweisquote ${quoteText(k.quote)}, Ziel ${ziele.zielQuote} %`}>
           {k.svUeberfaellig === 0 ? 'Keine SV-Prüfung ist überfällig.' : `${mehrzahl(k.svUeberfaellig, 'SV-Prüfung ist', 'SV-Prüfungen sind')} überfällig.`}
         </Kopf>
+      ) : bereichDerNiederlassung ? (
+        <Kopf titel={`${einheit.name}: Nachweisquote ${quoteText(k.quote)}, Ziel ${ziele.zielQuote} %`}>
+          {mehrzahl(k.stand.eingreifen, 'Objekt braucht', 'Objekte brauchen')} Eingreifen.{' '}
+          {mehrzahl(entscheidungenOffen.gesamt, 'Entscheidung liegt', 'Entscheidungen liegen')} bei der Bereichsleitung.
+        </Kopf>
       ) : (
         <Kopf titel={einheit.name}>
           {mehrzahl(k.stand.eingreifen, 'Objekt braucht', 'Objekte brauchen')} Ihr Eingreifen.{' '}
@@ -77,6 +58,12 @@ function Kennzahlen({ kontext, daten }) {
         </Kopf>
       )}
 
+      {kontext.leitung === 'niederlassung' && (
+        <div className="filter" style={{ marginBottom: 0 }}>
+          <Bereichsfilter kontext={kontext} />
+          <span className="leise">Gilt für die ganze Seite.</span>
+        </div>
+      )}
       <div className="raster raster--4">
         <Kennzahl
           titel={BEGRIFFE.nachweisquote.name}
@@ -101,13 +88,13 @@ function Kennzahlen({ kontext, daten }) {
           info={BEGRIFFE.vergabeGesichert.erklaerung}
           to={adresse('termine', 'beauftragung-offen')}
         />
-        {istNiederlassung ? (
+        {kontext.leitung === 'niederlassung' ? (
           <Kennzahl
             titel="Objekte im Plan"
             wert={`${k.stand.im_plan} von ${k.stand.gesamt}`}
             hinweis={`eingreifen: ${k.stand.eingreifen}, beobachten: ${k.stand.beobachten}`}
             info={standRegel(ziele.eingreifenUnter)}
-            to={adresse('uebersicht', 'bereiche')}
+            to={adresse('bereiche', istNiederlassung ? 'vergleich' : 'objekte')}
           />
         ) : (
           <Kennzahl
@@ -115,13 +102,13 @@ function Kennzahlen({ kontext, daten }) {
             wert={entscheidungenOffen.gesamt}
             farbe={entscheidungenOffen.gesamt ? 'gelb' : undefined}
             hinweis={`davon ${mehrzahl(entscheidungenOffen.freigaben, 'Freigabe', 'Freigaben')} über ${ohneCent(ziele.freigabeGrenzeEur)}`}
-            to={adresse('uebersicht', 'entscheidungen')}
+            to={adresse('entscheidungen')}
           />
         )}
       </div>
 
       <Verlauf kontext={kontext} daten={daten} />
-      {istNiederlassung && <Bereichskarten bereiche={bereiche} ziele={ziele} />}
+      {istNiederlassung && <Bereichskarten bereiche={bereiche} ziele={ziele} kontext={kontext} />}
     </div>
   )
 }
@@ -179,7 +166,9 @@ function Verlauf({ kontext, daten }) {
                   </div>
                 ))}
               </div>
-              <Link to={baueAdresse(kontext.basis, 'uebersicht', 'objekte')}>Alle Objekte vergleichen</Link>
+              <Link to={kontext.leitung === 'niederlassung' ? baueAdresse(kontext.basis, 'bereiche', 'objekte', null, { bereich: kontext.bereichWahl?.slug }) : baueAdresse(kontext.basis, 'objekte')}>
+                Alle Objekte vergleichen
+              </Link>
             </section>
           )}
         </div>
@@ -188,7 +177,8 @@ function Verlauf({ kontext, daten }) {
   )
 }
 
-function Bereichskarten({ bereiche, ziele }) {
+// Eine Karte je Bereich; „Bereich ansehen“ filtert die Übersicht auf ihn
+export function Bereichskarten({ bereiche, ziele, kontext }) {
   return (
     <section>
       <h2>Bereiche</h2>
@@ -206,7 +196,7 @@ function Bereichskarten({ bereiche, ziele }) {
               <dt>Objekte eingreifen / beobachten</dt><dd>{b.stand.eingreifen} / {b.stand.beobachten}</dd>
               <dt>Vergabe 6 Monate</dt><dd>{b.vergabe.gesichert} von {b.vergabe.gesamt}</dd>
             </dl>
-            <Link className="btn btn--klein" to={baueAdresse(b.pfad, 'uebersicht')}>Bereich öffnen</Link>
+            <Link className="btn btn--klein" to={baueAdresse(kontext.basis, 'uebersicht', null, null, { bereich: b.slug })}>Bereich ansehen</Link>
           </div>
         ))}
       </div>
@@ -214,29 +204,9 @@ function Bereichskarten({ bereiche, ziele }) {
   )
 }
 
-function Bereiche({ daten }) {
-  return (
-    <div className="seite cockpit">
-      <Kopf titel="Bereiche und ihre Objekte">{standRegel(daten.ziele.eingreifenUnter)}</Kopf>
-      <Bereichskarten bereiche={daten.bereiche} ziele={daten.ziele} />
-      <Objekttabelle objekte={daten.objekte} ziele={daten.ziele} bereiche={daten.bereiche} />
-    </div>
-  )
-}
-
-function Objekte({ daten }) {
-  return (
-    <div className="seite cockpit">
-      <Kopf titel={`Objekte im ${daten.einheit.name}`}>Ein Klick auf ein Objekt öffnet dessen Seite, so wie die Objektleitung sie sieht.</Kopf>
-      <p className="leise" style={{ margin: 0 }}>{standRegel(daten.ziele.eingreifenUnter)}</p>
-      <Objekttabelle objekte={daten.objekte} ziele={daten.ziele} />
-    </div>
-  )
-}
-
 const DRINGLICHKEIT = { eingreifen: 0, beobachten: 1, im_plan: 2 }
 
-function Objekttabelle({ objekte, ziele, bereiche }) {
+export function Objekttabelle({ objekte, ziele, bereiche, filter }) {
   const [suche, setze] = useFilter()
   const stand = STAND[suche.get('stand')] ? suche.get('stand') : 'alle'
   const sortierung = suche.get('sort') === 'quote' ? 'quote' : 'handlungsbedarf'
@@ -253,6 +223,7 @@ function Objekttabelle({ objekte, ziele, bereiche }) {
       <div className="filter">
         <Segmente titel="Stand" wert={stand} optionen={standOptionen.map(([id, text]) => [id, `${text} (${anzahl(id)})`])} onWahl={(w) => setze('stand', w)} />
         <Segmente titel="Sortieren" wert={sortierung} optionen={[['handlungsbedarf', 'Nach Handlungsbedarf'], ['quote', 'Nach Quote']]} onWahl={(w) => setze('sort', w, 'handlungsbedarf')} />
+        {filter}
       </div>
       {liste.length === 0 ? (
         <div className="leer">Kein Objekt in dieser Auswahl.</div>
@@ -295,7 +266,7 @@ function Objekttabelle({ objekte, ziele, bereiche }) {
   )
 }
 
-// Wo es hängt: Gewerk × Bereich. Jede Zahl führt zur Liste der Termine.
+// Wo es hängt: Gewerk × Bereich (Niederlassung) bzw. Gewerk × Objekt (Bereich)
 function Gewerke({ kontext }) {
   const [suche, setze] = useFilter()
   const [matrix, setMatrix] = useState(null)
@@ -312,10 +283,11 @@ function Gewerke({ kontext }) {
   const liste = metrik === 'ueberfaellig' ? 'ueberfaellig' : 'beauftragung-offen'
   return (
     <div className="seite cockpit">
-      <Kopf titel="Wo es hängt: Gewerk und Bereich">Anzahl Termine. Je kräftiger die Farbe, desto mehr. Eine Zahl führt zur Liste der Termine.</Kopf>
+      <Kopf titel={`Wo es hängt: Gewerk und ${nachBereich(kontext) ? 'Bereich' : 'Objekt'}${kontext.bereichWahl ? ` in ${kontext.bereichWahl.name}` : ''}`}>Anzahl Termine. Je kräftiger die Farbe, desto mehr. Eine Zahl führt zu den Terminen dahinter.</Kopf>
       <section className="karte">
         <div className="filter">
           <Segmente titel="Kennzahl" wert={metrik} optionen={[['ueberfaellig', 'Überfällig'], ['nicht-beauftragt', 'Nicht beauftragt']]} onWahl={(w) => setze('matrix', w, 'ueberfaellig')} />
+          <Bereichsfilter kontext={kontext} />
         </div>
         <p>{gesamt === 0 ? `Nichts ist ${wort}.` : `${spitze.gewerk}: ${spitze.summe} von ${gesamt} Terminen ${wort}.`}</p>
         <div className="tabelle-wrapper">
@@ -327,7 +299,7 @@ function Gewerke({ kontext }) {
               {matrix.zeilen.map((z) => (
                 <tr key={z.gewerk}>
                   <td>{z.gewerk}</td>
-                  {matrix.spalten.map((s) => <td key={s.id}><Zelle wert={z.werte[s.id] || 0} max={max} titel={`${z.gewerk}, ${s.name}`} wort={wort} to={baueAdresse(s.pfad, 'termine', liste, null, { gewerk: z.gewerk })} /></td>)}
+                  {matrix.spalten.map((s) => <td key={s.id}><Zelle wert={z.werte[s.id] || 0} max={max} titel={`${z.gewerk}, ${s.name}`} wort={wort} to={baueAdresse(kontext.basis, 'termine', liste, null, s.bereich ? { bereich: s.bereich, gewerk: z.gewerk } : { bereich: kontext.bereichWahl?.slug, objekt: s.slug, gewerk: z.gewerk })} /></td>)}
                   <td className="zahlspalte"><strong>{z.summe}</strong></td>
                 </tr>
               ))}
@@ -346,97 +318,5 @@ function Zelle({ wert, max, titel, wort, to }) {
     <Link className={`matrix__zelle ${staerke > 0.45 ? 'matrix__zelle--kraeftig' : ''}`} style={{ '--staerke': staerke }} to={to} title={`${titel}: ${wert} ${wort}`}>
       {wert}
     </Link>
-  )
-}
-
-const FALL = {
-  freigabe: {
-    farbe: 'gelb',
-    link: 'Mangel ansehen',
-    titel: (f) => `Angebot über ${ohneCent(f.betrag)}: ${f.titel}`,
-    text: (f) => `${f.anlage || 'ohne Anlage'} · liegt über der Freigabegrenze von ${ohneCent(f.grenze)}`,
-  },
-  sv: {
-    farbe: 'rot',
-    link: 'Anlage öffnen',
-    titel: (f) => `SV-Prüfung ${f.anlage} seit ${mehrzahl(f.tage, 'Tag', 'Tagen')} überfällig`,
-    text: (f) => (f.firma ? `beauftragt bei ${f.firma}` : 'noch keine Firma beauftragt'),
-  },
-  prueffall: {
-    farbe: 'blau',
-    link: 'Prüffall ansehen',
-    titel: (f) => `Prüffall seit ${mehrzahl(f.tage, 'Tag', 'Tagen')} offen: ${f.titel}`,
-    text: () => 'der Nachweis zählt erst nach der Zuordnung',
-  },
-}
-
-// Hochgestufte Fälle mit genau einer Aktion je Fall
-function Entscheidungen({ kontext, daten }) {
-  const [suche, setze] = useFilter()
-  const [faelle, setFaelle] = useState(null)
-  const [meldungen, setMeldungen] = useState({})
-  const art = FALL[suche.get('art')] ? suche.get('art') : 'alle'
-  useEffect(() => {
-    api(mitSicht('/api/entscheidungen', kontext)).then((d) => setFaelle(d.entscheidungen || []))
-  }, [kontext.sicht])
-
-  async function ausfuehren(f) {
-    const antwort =
-      f.art === 'freigabe'
-        ? await api(`/api/maengel/${f.mangelId}/freigeben`, { method: 'POST' })
-        : await api('/api/erinnerungen', { method: 'POST', body: f.terminId ? { terminId: f.terminId } : { protokollId: f.protokollId } })
-    setMeldungen((m) => ({ ...m, [f.schluessel]: antwort }))
-    // Der erledigte Fall bleibt mit Bestätigung stehen, bis die Seite neu geladen wird
-    if (antwort.success) setFaelle((liste) => liste.map((x) => (x.schluessel === f.schluessel ? { ...x, offen: false } : x)))
-    kontext.aktualisieren()
-  }
-
-  if (!faelle) return <div className="laden">Lade Entscheidungen …</div>
-  const { ziele } = daten
-  const liste = faelle.filter((f) => art === 'alle' || f.art === art)
-
-  return (
-    <div className="seite cockpit">
-      <Kopf titel="Ihre Entscheidungen">
-        Hier landet nur, was PROOFM nach festen Regeln hochstuft: SV-Prüfung überfällig, Angebot über {ohneCent(ziele.freigabeGrenzeEur)}, Prüffall länger als {mehrzahl(ziele.prueffallTage, 'Tag', 'Tage')} offen.
-      </Kopf>
-      <div className="filter" style={{ marginBottom: 0 }}>
-        <Segmente titel="Art" wert={art} optionen={[['alle', 'Alle'], ['freigabe', 'Freigaben'], ['sv', 'SV-Prüfung überfällig'], ['prueffall', 'Prüffälle']]} onWahl={(w) => setze('art', w)} />
-      </div>
-      <section className="karte">
-        {liste.length === 0 ? (
-          <div className="leer">✓ Nichts offen in dieser Auswahl.</div>
-        ) : (
-          <ul className="faelle">
-            {liste.map((f) => {
-              const texte = FALL[f.art]
-              const meldung = meldungen[f.schluessel]
-              return (
-                <li key={f.schluessel}>
-                  <span className={`faelle__punkt faelle__punkt--${f.offen ? texte.farbe : 'gruen'}`} />
-                  <div className="faelle__text">
-                    <strong>{texte.titel(f)}</strong>
-                    <div>{f.objekt} · {texte.text(f)}</div>
-                    <code className="leise">{f.adresse}</code>
-                    {meldung && !meldung.success && <div className="meldung meldung--fehler">{meldung.message}</div>}
-                  </div>
-                  <div className="zeile">
-                    <Link className="btn btn--klein" to={f.adresse}>{texte.link}</Link>
-                    {f.offen ? (
-                      <button className="btn btn--klein btn--primaer" onClick={() => ausfuehren(f)}>{f.art === 'freigabe' ? 'Freigeben' : 'Objektleitung erinnern'}</button>
-                    ) : (
-                      <span className="chip chip--gruen">✓ {meldung?.message || `erinnert am ${datum(f.erinnertAm)}`}</span>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
-      <p className="leise" style={{ margin: 0 }}>
-        Unter jedem Fall steht seine Adresse. Wer sie bekommt, landet direkt auf dem Mangel, der Anlage oder dem Prüffall. Ein erinnerter Fall steht nach 7 Tagen wieder als offen hier.
-      </p>
-    </div>
   )
 }

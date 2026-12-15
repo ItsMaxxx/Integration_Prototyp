@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import Rahmen from './components/Rahmen'
 import Login from './pages/Login'
 import Portal from './pages/Portal'
+import Wegweiser from './pages/Wegweiser'
+import { ROLLE } from './begriffe'
 import { api } from './api'
 
 // Eine Route für alle angemeldeten Seiten: Rahmen liest Ebene, Modul, Unterseite und Filter aus der Adresse.
@@ -12,17 +14,27 @@ export default function App() {
 
   const ladeSession = () => api('/api/session').then(setSession)
   useEffect(() => { ladeSession() }, [])
+  useEffect(() => {
+    if (ROLLE[session?.oberflaeche]) document.title = `PROOFM ${ROLLE[session.oberflaeche]}`
+  }, [session?.oberflaeche])
 
   if (session === null) return <div className="laden">Lade …</div>
 
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={session.loggedIn ? <NachLogin session={session} /> : <Login onLogin={ladeSession} />} />
         {/* Upload-Seite für Betriebe: ohne Anmeldung, ohne Navigation (/portal bleibt für alte Links) */}
         <Route path="/upload/:token" element={<Portal />} />
         <Route path="/portal/:token" element={<Portal />} />
-        <Route path="*" element={session.loggedIn ? <Rahmen session={session} onSession={ladeSession} /> : <ZurAnmeldung />} />
+        {/* Ohne Subdomain (oberflaeche null) keine Anmeldung, nur der Weg zu den drei Ebenen */}
+        {session.oberflaeche === null ? (
+          <Route path="*" element={<Wegweiser />} />
+        ) : (
+          <>
+            <Route path="/login" element={session.loggedIn ? <NachLogin session={session} /> : <Login ebene={session.oberflaeche} onLogin={ladeSession} />} />
+            <Route path="*" element={session.loggedIn ? <Rahmen session={session} onSession={ladeSession} /> : <ZurAnmeldung />} />
+          </>
+        )}
       </Routes>
     </BrowserRouter>
   )

@@ -2,7 +2,7 @@
 
 import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
-import { mitSicht, requireEinheit } from "../middleware/zugriff.js";
+import { mitSicht, requireBereichsleitung, requireEinheit, requireLeitung, requireZugriff } from "../middleware/zugriff.js";
 import * as cockpitModel from "../../model/cockpitModel.js";
 import * as erinnerungModel from "../../model/erinnerungModel.js";
 import * as zugriffModel from "../../model/zugriffModel.js";
@@ -28,6 +28,11 @@ router.get("/api/cockpit", requireAuth, requireEinheit(), (req, res) => {
     ...cockpitModel.cockpit(req.einheit, req.objektIds),
     entscheidungenOffen: { gesamt: offen.length, freigaben: offen.filter((e) => e.art === "freigabe").length },
   });
+});
+
+// API-Endpunkt: ein Objekt in Kennzahlen, ohne einzelne Anlagen und Termine (Objektblatt der Leitung)
+router.get("/api/objektblatt/:id", requireAuth, requireLeitung, requireZugriff("objekt"), (req, res) => {
+  res.json({ success: true, ...cockpitModel.objektblatt(Number(req.params.id)) });
 });
 
 // API-Endpunkt: hochgestufte Fälle (nur für Bereiche; die Niederlassung sieht keine Einzelfälle)
@@ -104,15 +109,17 @@ router.put("/api/ziele/:id", requireAuth, requireEinheit((req) => req.params.id)
   res.json({ success: true, gilt: zugriffModel.ziele(req.einheit.id) });
 });
 
-// API-Endpunkt: Erinnerungen der Leitung, deren Anlass noch besteht (Hinweis in der Übersicht der Objektleitung)
+// API-Endpunkt: Erinnerungen der Leitung, deren Anlass noch besteht. Die Objektleitung sieht ihre eigenen (Hinweis in der
+// Übersicht), die Leitung alle ihrer Objekte.
 router.get("/api/erinnerungen", requireAuth, mitSicht, (req, res) => {
-  res.json({ success: true, erinnerungen: db.getErinnerungenLeitung(req.objektIds).filter((e) => e.empfaenger_id === req.session.user.id) });
+  const { user } = req.session;
+  const erinnerungen = db.getErinnerungenLeitung(req.objektIds);
+  res.json({ success: true, erinnerungen: zugriffModel.istLeitung(user) ? erinnerungen : erinnerungen.filter((e) => e.empfaenger_id === user.id) });
 });
 
-// API-Endpunkt: Objektleitung an einen Termin oder Prüffall erinnern (nur Leitung)
-router.post("/api/erinnerungen", requireAuth, (req, res) => {
+// API-Endpunkt: Objektleitung an einen Termin oder Prüffall erinnern (nur Bereichsleitung)
+router.post("/api/erinnerungen", requireAuth, requireBereichsleitung, (req, res) => {
   const { user } = req.session;
-  if (!zugriffModel.istLeitung(user)) return res.status(403).json({ success: false, message: "Erinnerungen verschickt nur die Leitung." });
   const terminId = Number(req.body?.terminId) || null;
   const protokollId = terminId ? null : Number(req.body?.protokollId) || null;
   if (!terminId && !protokollId) return res.status(400).json({ success: false, message: "terminId oder protokollId fehlt." });

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { api } from '../api'
+import { ROLLE } from '../begriffe'
 import './Login.css'
 
-export default function Login({ onLogin }) {
+// ebene: objekt | bereich | niederlassung, aus der Subdomain. Hier kommt nur ein Konto dieser Ebene hinein.
+export default function Login({ ebene, onLogin }) {
   const [email, setEmail] = useState('')
   const [passwort, setPasswort] = useState('')
   const [fehler, setFehler] = useState('')
@@ -24,7 +26,10 @@ export default function Login({ onLogin }) {
         <div className="login__logo">
           <span className="header__haken">✓</span> PROOFM
         </div>
-        <p className="untertitel">Vom Leistungsverzeichnis zum lückenlosen Nachweis.</p>
+        <div>
+          <h1 className="login__ebene">Anmeldung {ROLLE[ebene]}</h1>
+          <p className="untertitel">Vom Leistungsverzeichnis zum lückenlosen Nachweis.</p>
+        </div>
         {fehler && <div className="meldung meldung--fehler">{fehler}</div>}
         <label>
           E-Mail
@@ -37,7 +42,7 @@ export default function Login({ onLogin }) {
         <button className="btn btn--primaer" disabled={laedt}>
           {laedt ? 'Anmelden …' : 'Anmelden'}
         </button>
-        <p className="leise">Demo-Zugang steht in der .env (DEMO_EMAIL / DEMO_PASSWORT).</p>
+        <p className="leise">Die Demo-Zugänge stehen in der README.</p>
       </form>
     </div>
   )

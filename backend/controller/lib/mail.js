@@ -23,8 +23,9 @@ function getTransport() {
   return transport;
 }
 
-// Links in Mails brauchen die öffentliche Adresse der Anwendung
-export const link = (pfad) => `${(process.env.BASIS_URL || "http://localhost:8080").replace(/\/+$/, "")}${pfad}`;
+// Links in Mails brauchen die öffentliche Adresse der Anwendung (BASIS_URL ohne Subdomain).
+// Alle Mails gehen an Objektleitungen, deshalb führen die Links zu deren Oberfläche: http://objekt.…
+export const link = (pfad) => `${(process.env.BASIS_URL || "http://localhost:8080").replace(/\/+$/, "").replace("://", "://objekt.")}${pfad}`;
 
 // Ergebnis: true = verschickt. false = kein Mailversand eingerichtet oder Fehler; der Aufrufer versucht es später erneut.
 export async function sende({ an, betreff, text }) {

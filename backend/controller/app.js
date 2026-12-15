@@ -73,7 +73,7 @@ app.use(einstellungenRouter);   // persönliche Einstellungen (Vorwarnzeit, Star
 app.use(anlagenRouter);         // Anlage mit Stammdaten, Vorwarnzeit je Leistung
 app.use(cockpitRouter);         // Cockpits und Kennzahlen für Niederlassungs- und Bereichsleitung
 app.use(maengelRouter);         // Mängel mit Statuskette und Freigabe
-app.use(berichteRouter);        // Monatsbericht
+app.use(berichteRouter);        // Rückblick und Ausblick
 
 // Unbekannte API-Routen als JSON beantworten
 app.use("/api", (req, res) => res.status(404).json({ success: false, message: "Endpunkt nicht gefunden." }));

@@ -18,6 +18,28 @@ export function requireZugriff(typ, parameter = "id") {
   };
 }
 
+// Arbeit im Objekt (hochladen, zuordnen, vergeben, Mängel bearbeiten) macht nur die Objektleitung.
+// Die Leitung sieht zu, erinnert und gibt frei.
+export function requireObjektleitung(req, res, next) {
+  if (req.session.user.rolle !== "objektleitung") return res.status(403).json({ success: false, message: "Das macht die Objektleitung. Sie können ansehen, erinnern und freigeben." });
+  next();
+}
+
+// Nur Bereichs- und Niederlassungsleitung
+export function requireLeitung(req, res, next) {
+  if (!zugriffModel.istLeitung(req.session.user)) return res.status(403).json(KEIN_ZUGRIFF);
+  next();
+}
+
+// Was die Leitung im Tagesgeschäft tut (Objekte anlegen und zuweisen, freigeben, erinnern), macht die Bereichsleitung.
+// Die Niederlassung sieht Summen und setzt Ziele, sie greift nicht in einzelne Objekte ein.
+export function requireBereichsleitung(req, res, next) {
+  if (!["bereichsleitung", "admin"].includes(req.session.user.rolle)) {
+    return res.status(403).json({ success: false, message: "Das macht die Bereichsleitung. Die Niederlassung sieht Summen und setzt Ziele." });
+  }
+  next();
+}
+
 // Für Listen: setzt req.objektIds auf die sichtbaren Objekte, eingeschränkt durch ?objektId= oder ?einheitId=
 export function mitSicht(req, res, next) {
   const sichtbar = zugriffModel.sichtbareObjekte(req.session.user);

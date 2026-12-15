@@ -2,29 +2,30 @@
 
 import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
-import * as db from "../../model/database.js";
+import { mitSicht } from "../middleware/zugriff.js";
+import * as nachunternehmerModel from "../../model/nachunternehmerModel.js";
 
 const router = express.Router();
 
-router.get("/api/nachunternehmer", requireAuth, (req, res) => {
-  res.json({ success: true, nachunternehmer: db.getAlleNachunternehmer() });
+const antworte = (res, result) => res.status(result.success ? 200 : result.status).json(result);
+
+// API-Endpunkt: alle Firmen für die Vergabe; Kontaktdaten nur von Firmen der eigenen Objekte (kontakt: true)
+router.get("/api/nachunternehmer", requireAuth, mitSicht, (req, res) => {
+  res.json({ success: true, nachunternehmer: nachunternehmerModel.liste(req.objektIds) });
 });
 
 router.post("/api/nachunternehmer", requireAuth, (req, res) => {
-  if (!req.body?.firma?.trim()) return res.status(400).json({ success: false, message: "Firma fehlt." });
-  const id = db.insertNachunternehmer(req.body);
-  res.status(201).json({ success: true, id });
+  const result = nachunternehmerModel.anlegen(req.body);
+  if (!result.success) return antworte(res, result);
+  res.status(201).json(result);
 });
 
-router.put("/api/nachunternehmer/:id", requireAuth, (req, res) => {
-  if (!req.body?.firma?.trim()) return res.status(400).json({ success: false, message: "Firma fehlt." });
-  const geaendert = db.updateNachunternehmer(Number(req.params.id), req.body);
-  res.status(geaendert ? 200 : 404).json({ success: Boolean(geaendert) });
+router.put("/api/nachunternehmer/:id", requireAuth, mitSicht, (req, res) => {
+  antworte(res, nachunternehmerModel.aendern(Number(req.params.id), req.body, req.objektIds));
 });
 
-router.delete("/api/nachunternehmer/:id", requireAuth, (req, res) => {
-  const geloescht = db.deleteNachunternehmer(Number(req.params.id));
-  res.status(geloescht ? 200 : 404).json({ success: Boolean(geloescht) });
+router.delete("/api/nachunternehmer/:id", requireAuth, mitSicht, (req, res) => {
+  antworte(res, nachunternehmerModel.loeschen(Number(req.params.id), req.objektIds));
 });
 
 export default router;

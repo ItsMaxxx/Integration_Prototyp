@@ -7,7 +7,7 @@ import './Hilfe.css'
 
 const INHALT = [
   ['ueberblick', 'Worum geht es?'],
-  ['ablauf', 'Der Ablauf in 5 Schritten'],
+  ['ablauf', 'Der Ablauf'],
   ['navigation', 'Reiter, Seitenleiste, Adressen'],
   ['module', 'Was in welchem Modul steht'],
   ['ampel', 'Ampel-Farben und Vorwarnzeit'],
@@ -16,10 +16,9 @@ const INHALT = [
   ['faq', 'Häufige Fragen'],
 ]
 
-const M = '/meine-objekte'
-
-export default function Hilfe() {
+export default function Hilfe({ session }) {
   const { hash } = useLocation()
+  const istObjektleitung = session.user?.rolle === 'objektleitung'
 
   // Sprungmarken (/hilfe#ampel) nach dem Rendern anspringen. Nichts zurückgeben: scrollTo liefert in neueren
   // Browsern ein Promise, das React sonst beim Verlassen der Seite als Aufräumfunktion aufruft.
@@ -64,54 +63,28 @@ export default function Hilfe() {
             </p>
           </Abschnitt>
 
-          <Abschnitt id="ablauf" titel="Der Ablauf in 5 Schritten">
-            <ol>
-              <li><strong>Objekt anlegen:</strong> <Link to={`${M}/uebersicht`}>Übersicht</Link> › „+ Objekt anlegen“.</li>
-              <li><strong>LV einlesen:</strong> Anlagen › LV einlesen. Der Assistent zeigt einen Entwurf; erst „Übernehmen“ speichert Anlagen und Termine.</li>
-              <li><strong>Vergeben:</strong> Anlagen › Leistungen und Vergabe. Je Leistung intern (Kostenstelle) oder extern (Firma). Vergebene Leistungen werden nie gelb.</li>
-              <li><strong>Berichte hochladen:</strong> Nachweise › Eingang, über „Datei auswählen“ oder per Ziehen. Externe Firmen nutzen die Upload-Seite für Betriebe.</li>
-              <li><strong>Im Blick behalten:</strong> Prüffälle entscheiden, gelbe Termine beauftragen, rote nachfordern, Mängel erledigen.</li>
-            </ol>
-          </Abschnitt>
+          {istObjektleitung ? <AblaufObjekt /> : <AblaufLeitung istBereich={session.user?.rolle === 'bereichsleitung'} />}
 
           <Abschnitt id="navigation" titel="Reiter, Seitenleiste, Adressen">
             <ul>
-              <li><strong>Reiter oben</strong> sind die Module: Übersicht, Termine, Nachweise, Mängel, Anlagen, Berichte, Nachunternehmer. Die Zahl am Reiter zeigt offene Prüffälle bzw. offene Mängel.</li>
+              <li><strong>Reiter oben</strong> sind die Module. Die Zahl am Reiter zeigt, wo etwas auf Sie wartet.</li>
               <li><strong>Seitenleiste links</strong> zeigt die Unterseiten des Moduls, von oben nach unten in der Reihenfolge der Arbeit.</li>
-              <li><strong>Brotkrumen</strong> unter den Reitern zeigen die Ebene: Meine Objekte, dann Niederlassung › Bereich › Objekt › Anlage. Ein Klick wechselt die Ebene und bleibt im Modul. Ebenen über Ihrer eigenen sind sichtbar, aber nicht anklickbar.</li>
               <li>
-                <strong>Jede Ansicht hat eine Adresse</strong>, auch mit Filtern, z. B. <code>/meine-objekte/termine/vorschau?monate=6&amp;art=sv</code>.
+                <strong>Brotkrumen</strong> unter den Reitern zeigen, wo Sie sind{istObjektleitung ? ': Ihr Objekt, dann die Anlage' : ': Ihre Ebene, dann das Objekt'}.
+              </li>
+              <li>
+                <strong>Jede Ansicht hat eine Adresse</strong>, auch mit Filtern, z. B. <code>…/termine/vorschau?monate=6&amp;art=sv</code>.
                 „Link kopieren“ kopiert sie zum Speichern oder Weiterschicken. Wer einen Link ohne Berechtigung öffnet, sieht „Kein Zugriff“.
               </li>
               <li>
-                <strong>Ansicht als</strong> erscheint nur, wenn Sie mehrere Rollen haben. Die Objektleitung sieht ihre eigenen Objekte,
-                die Bereichsleitung alle Objekte ihres Bereichs, die Niederlassungsleitung alle Bereiche. Jede Rolle hat eine eigene Übersicht.
+                <strong>Drei Ebenen, drei Anmeldungen:</strong> Objektleitung, Bereichsleitung und Niederlassungsleitung haben je eine eigene
+                Adresse und eigene Konten. Eine Objektleitung sieht genau ihr Objekt.
               </li>
               <li>Ihre <Link to="/einstellungen/startseite">Startseite</Link> nach der Anmeldung legen Sie in den Einstellungen fest.</li>
             </ul>
           </Abschnitt>
 
-          <Abschnitt id="module" titel="Was in welchem Modul steht">
-            <dl className="hilfe__begriffe">
-              <dt>Übersicht</dt>
-              <dd>Überfällig, Jetzt beauftragen, Bitte prüfen, Nachweisquote; Termine der nächsten 12 Monate als Diagramm, filterbar nach Objekt und Leistung. Bereichs- und Niederlassungsleitung sehen stattdessen den Verlauf der Nachweisquote, ihre Objekte nach Handlungsbedarf und hochgestufte Fälle.</dd>
-              <dt>Termine</dt>
-              <dd>Vorschau für 3, 6, 9 oder 12 Monate, Überfällig, Beauftragung offen und der Jahresplan je Objekt mit Link zum Nachweis.</dd>
-              <dt>Nachweise</dt>
-              <dd>Eingang zum Hochladen mit Ergebnis-Karte, Prüffälle, alle Berichte und die Upload-Seite für Betriebe.</dd>
-              <dt>Mängel</dt>
-              <dd>
-                Aus Berichten erkannte Defekte. Jeder läuft durch sieben Schritte: gemeldet, Angebot angefordert, Freigabe, beauftragt, behoben,
-                Freimeldung, Nachprüfung. Liegt ein Angebot über der Freigabegrenze, muss die Bereichsleitung es freigeben.
-              </dd>
-              <dt>Anlagen</dt>
-              <dd>Anlagenliste, Leistungen und Vergabe, LV einlesen. Die Anlagenseite zeigt Stammdaten, jede Pflicht mit eigener Vorwarnzeit sowie Nachweise und Mängel.</dd>
-              <dt>Berichte</dt>
-              <dd>Monatsbericht für Auftraggeber und Property Management und Anlagenblatt für den Ordner vor Ort. „Als PDF speichern“ öffnet den Druckdialog.</dd>
-              <dt>Nachunternehmer</dt>
-              <dd>Pünktlichkeit je Firma, wer welche Leistung wo erbringt und die Kontakte, die Sie bei der Vergabe auswählen.</dd>
-            </dl>
-          </Abschnitt>
+          {istObjektleitung ? <ModuleObjekt /> : <ModuleLeitung istBereich={session.user?.rolle === 'bereichsleitung'} />}
 
           <Abschnitt id="ampel" titel="Ampel-Farben und Vorwarnzeit">
             <table className="hilfe__tabelle">
@@ -186,6 +159,105 @@ export default function Hilfe() {
         </div>
       </div>
     </div>
+  )
+}
+
+function AblaufObjekt() {
+  return (
+    <Abschnitt id="ablauf" titel="Der Ablauf in 5 Schritten">
+      <ol>
+        <li><strong>Objekt anlegen:</strong> Das macht die Bereichsleitung und weist es Ihnen zu.</li>
+        <li><strong>LV einlesen:</strong> Anlagen › LV einlesen. Der Assistent zeigt einen Entwurf; erst „Übernehmen“ speichert Anlagen und Termine.</li>
+        <li><strong>Vergeben:</strong> Anlagen › Leistungen und Vergabe. Je Leistung intern (Kostenstelle) oder extern (Firma). Vergebene Leistungen werden nie gelb.</li>
+        <li><strong>Berichte hochladen:</strong> Nachweise › Eingang, über „Datei auswählen“ oder per Ziehen. Externe Firmen nutzen die Upload-Seite für Betriebe.</li>
+        <li><strong>Im Blick behalten:</strong> Prüffälle entscheiden, gelbe Termine beauftragen, rote nachfordern, Mängel erledigen.</li>
+      </ol>
+    </Abschnitt>
+  )
+}
+
+function ModuleObjekt() {
+  return (
+    <Abschnitt id="module" titel="Was in welchem Modul steht">
+      <dl className="hilfe__begriffe">
+        <dt>Übersicht</dt>
+        <dd>Überfällig, Jetzt beauftragen, Bitte prüfen, Nachweisquote; Termine der nächsten 12 Monate als Diagramm, filterbar nach Leistung.</dd>
+        <dt>Termine</dt>
+        <dd>Vorschau für 3, 6, 9 oder 12 Monate, Überfällig, Beauftragung offen und der Jahresplan je Objekt mit Link zum Nachweis.</dd>
+        <dt>Nachweise</dt>
+        <dd>Eingang zum Hochladen mit Ergebnis-Karte, Prüffälle, alle Berichte und die Upload-Seite für Betriebe.</dd>
+        <dt>Mängel</dt>
+        <dd>
+          Aus Berichten erkannte Defekte. Jeder läuft durch sieben Schritte: gemeldet, Angebot angefordert, Freigabe, beauftragt, behoben,
+          Freimeldung, Nachprüfung. Liegt ein Angebot über der Freigabegrenze, muss die Bereichsleitung es freigeben.
+        </dd>
+        <dt>Anlagen</dt>
+        <dd>Anlagenliste, Leistungen und Vergabe, LV einlesen. Die Anlagenseite zeigt Stammdaten, jede Pflicht mit eigener Vorwarnzeit sowie Nachweise und Mängel.</dd>
+        <dt>Berichte</dt>
+        <dd>Rückblick auf einen Monat, ein Quartal oder ein Jahr für den Auftraggeber, Ausblick auf anstehende Wartungen und SV-Prüfungen und das Anlagenblatt für den Ordner vor Ort. „Als PDF speichern“ öffnet den Druckdialog.</dd>
+        <dt>Nachunternehmer</dt>
+        <dd>Wer macht was wo: zu jeder Anlage die zuständige Firma mit Ansprechpartner. Dazu die Pünktlichkeit je Firma und ihre Kontakte.</dd>
+      </dl>
+    </Abschnitt>
+  )
+}
+
+function AblaufLeitung({ istBereich }) {
+  return (
+    <Abschnitt id="ablauf" titel="So arbeiten Sie mit PROOFM">
+      <ol>
+        <li><strong>Überblick:</strong> Die Übersicht zeigt Nachweisquote, überfällige SV-Prüfungen und die Vergabe der nächsten 6 Monate.</li>
+        {istBereich && <li><strong>Entscheiden:</strong> Unter „Entscheidungen“ geben Sie Angebote frei und erinnern die Objektleitung an Überfälliges.</li>}
+        <li><strong>Nachsehen:</strong> Termine und Mängel stehen je Objekt in Summen. Mit dem Filter „Objekt“ sehen Sie genauer hin.</li>
+        <li><strong>Berichten:</strong> Rückblick und Ausblick gibt es für alle Objekte zusammen oder für eines.</li>
+        {istBereich && <li><strong>Objekte verwalten:</strong> Sie legen Objekte an und weisen sie einer Objektleitung zu. Das LV liest die Objektleitung ein.</li>}
+      </ol>
+      <p>Hochladen, zuordnen, beauftragen und Mängel bearbeiten kann nur die Objektleitung. Sie sehen den Stand, erinnern und geben frei.</p>
+    </Abschnitt>
+  )
+}
+
+function ModuleLeitung({ istBereich }) {
+  return (
+    <Abschnitt id="module" titel="Was in welchem Modul steht">
+      {!istBereich && (
+        <p>
+          Sie sehen Summen je Bereich. Wählen Sie oben auf einer Seite einen Bereich, gelten alle Zahlen für ihn, aufgeteilt nach seinen
+          Objekten; die Wahl bleibt beim Wechsel des Reiters erhalten. Freigeben, erinnern und Objekte zuweisen macht die Bereichsleitung.
+        </p>
+      )}
+      <dl className="hilfe__begriffe">
+        <dt>Übersicht</dt>
+        <dd>Kennzahlen mit Verlauf{istBereich ? '' : ' je Bereich'} und die Matrix nach Gewerk: Wo hängt es?</dd>
+        {istBereich ? (
+          <>
+            <dt>Objekte</dt>
+            <dd>Alle Objekte im Vergleich, sortiert nach Handlungsbedarf. Ein Klick öffnet das Objektblatt. Dazu Objektleitungen zuweisen und Objekte anlegen.</dd>
+            <dt>Entscheidungen</dt>
+            <dd>Nur was PROOFM nach festen Regeln hochstuft: überfällige SV-Prüfungen, Angebote über der Freigabegrenze, lange offene Prüffälle. Die Grenzen ändern Sie unter <Link to="/einstellungen/ziele-und-grenzen">Ziele und Grenzen</Link>.</dd>
+          </>
+        ) : (
+          <>
+            <dt>Bereiche</dt>
+            <dd>Die Bereiche nebeneinander und alle Objekte in einer Tabelle, sortiert nach Handlungsbedarf. Ein Klick auf ein Objekt öffnet seine Kennzahlen.</dd>
+          </>
+        )}
+        <dt>Termine</dt>
+        <dd>
+          Vorschau je {istBereich ? 'Objekt' : 'Bereich'} und Monat, Überfälliges{istBereich ? ' mit „Objektleitung erinnern“' : ''} und was noch nicht beauftragt ist.
+          Mit gewähltem Objekt sehen Sie seine Gewerke und Termine.
+        </dd>
+        <dt>Mängel</dt>
+        <dd>{istBereich ? 'Summen je Objekt, Angebote zur Freigabe und erhebliche Mängel.' : 'Summen je Bereich und die erheblichen Mängel einzeln.'}</dd>
+        <dt>Berichte</dt>
+        <dd>
+          Rückblick auf Monat, Quartal oder Jahr und Ausblick auf anstehende Wartungen und SV-Prüfungen, {istBereich ? 'für alle Objekte oder eines' : 'für die Niederlassung mit Summen je Bereich, für einen Bereich oder ein Objekt'}.
+          „Als PDF speichern“ öffnet den Druckdialog.
+        </dd>
+        <dt>Nachunternehmer</dt>
+        <dd>Wer macht was wo, zusammengefasst je Objekt und Gewerk, dazu die Pünktlichkeit je Firma und die Kontakte.</dd>
+      </dl>
+    </Abschnitt>
   )
 }
 

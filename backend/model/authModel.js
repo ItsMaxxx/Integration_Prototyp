@@ -18,32 +18,25 @@ function pruefePasswort(passwort, gespeichert) {
   return crypto.timingSafeEqual(vergleich, Buffer.from(hash, "hex"));
 }
 
-export function login(email, passwort) {
+// rolle: die Rolle der Oberfläche (lib/oberflaeche.js). Ein Konto ohne diese Rolle kommt dort nicht hinein.
+export function login(email, passwort, rolle) {
   try {
     if (!email || !passwort) return { success: false, message: "E-Mail und Passwort angeben." };
     const benutzer = db.getBenutzerByEmail(String(email).trim().toLowerCase());
     if (!benutzer || !pruefePasswort(passwort, benutzer.passwort_hash)) {
       return { success: false, message: "E-Mail oder Passwort falsch." };
     }
-    const ansichten = db.getRollen(benutzer.id).map((r) => ({ id: r.id, rolle: r.rolle, einheitId: r.einheit_id, einheitName: r.einheit_name }));
-    if (ansichten.length === 0) return { success: false, message: "Diesem Konto ist noch keine Rolle zugeordnet." };
-    return { success: true, user: mitAnsicht({ id: benutzer.id, email: benutzer.email, name: benutzer.name, ansichten }, ansichten[0]) };
+    const passend = db.getRollen(benutzer.id).find((r) => r.rolle === rolle);
+    if (!passend) return { success: false, message: "Dieses Konto gehört zu einer anderen Ebene. Bitte melden Sie sich über die Adresse Ihrer Ebene an." };
+    return { success: true, user: { id: benutzer.id, email: benutzer.email, name: benutzer.name, rolle, einheitId: passend.einheit_id } };
   } catch (err) {
     console.error(styleText("red", "Fehler in login: " + err.message));
     return { success: false, message: "Interner Fehler beim Login." };
   }
 }
 
-// „Ansicht als“: aktive Rolle der angemeldeten Person. Alle Zugriffsprüfungen rechnen mit dieser Rolle.
-const mitAnsicht = (user, ansicht) => ({ ...user, ansichtId: ansicht.id, rolle: ansicht.rolle, einheitId: ansicht.einheitId });
-
-export function wechsleAnsicht(user, ansichtId) {
-  const ansicht = user.ansichten.find((a) => a.id === ansichtId);
-  return ansicht ? mitAnsicht(user, ansicht) : null;
-}
-
-// Legt beim ersten Start den Demo-Benutzer aus der .env an. Seine Rollen vergibt seedDemoRollen,
-// weil es die Ebenen erst nach den Demo-Daten gibt.
+// Legt beim ersten Start die Demo-Objektleitung aus der .env an. Die Rollen und die beiden Konten der Leitung folgen
+// in seedDemoRollen, weil es die Ebenen erst nach den Demo-Daten gibt.
 export function seedDemoBenutzer() {
   if (db.countBenutzer() > 0) return false;
   db.insertBenutzer({
@@ -55,17 +48,22 @@ export function seedDemoBenutzer() {
   return true;
 }
 
-// Der Demo-Benutzer bekommt alle drei Rollen und wechselt über „Ansicht als“; nach der Anmeldung ist er Objektleitung.
-// Objekte ohne Objektleitung werden ihm zugeordnet.
+// Je Ebene ein Demo-Konto mit genau einer Rolle und demselben Passwort (DEMO_PASSWORT).
+// Das Objekt ohne Objektleitung wird der Demo-Objektleitung zugeordnet.
 export function seedDemoRollen() {
   const benutzer = db.getAlleBenutzer()[0];
   if (!benutzer || db.getRollen(benutzer.id).length > 0) return false;
-  const einheiten = db.getAlleEinheiten();
-  const niederlassung = einheiten.find((e) => e.typ === "niederlassung");
-  const bereich = db.getErsterBereich();
   db.insertRolle({ benutzerId: benutzer.id, rolle: "objektleitung" });
-  if (bereich) db.insertRolle({ benutzerId: benutzer.id, rolle: "bereichsleitung", einheitId: bereich.id });
-  if (niederlassung) db.insertRolle({ benutzerId: benutzer.id, rolle: "niederlassungsleitung", einheitId: niederlassung.id });
   for (const o of db.getAlleObjekte()) if (!o.objektleitung_id) db.setObjektleitung(o.id, benutzer.id);
+
+  const leitungen = [
+    { rolle: "bereichsleitung", einheit: db.getErsterBereich(), name: "Claudia Berger", email: process.env.DEMO_EMAIL_BEREICH || "bereichsleiter@proofm.de" },
+    { rolle: "niederlassungsleitung", einheit: db.getAlleEinheiten().find((e) => e.typ === "niederlassung"), name: "Thomas Reuter", email: process.env.DEMO_EMAIL_NIEDERLASSUNG || "niederlassungsleiter@proofm.de" },
+  ];
+  for (const { rolle, einheit, name, email } of leitungen) {
+    if (!einheit) continue;
+    const id = db.insertBenutzer({ email: email.trim().toLowerCase(), passwortHash: hashPasswort(process.env.DEMO_PASSWORT), name });
+    db.insertRolle({ benutzerId: id, rolle, einheitId: einheit.id });
+  }
   return true;
 }

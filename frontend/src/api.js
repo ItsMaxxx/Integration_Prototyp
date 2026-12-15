@@ -45,3 +45,10 @@ export function monatsname(schluessel, lang = false) {
   const [j, m] = schluessel.split('-').map(Number)
   return new Date(j, m - 1, 1).toLocaleDateString('de-DE', lang ? { month: 'long', year: 'numeric' } : { month: 'short' })
 }
+
+// Zeitraum eines Berichts: "2026-11" → November 2026, "2026-q4" → 4. Quartal 2026, "2026" → Jahr 2026
+export function zeitraumName(schluessel) {
+  const [jahr, teil] = schluessel.split('-')
+  if (!teil) return `Jahr ${jahr}`
+  return teil.startsWith('q') ? `${teil[1]}. Quartal ${jahr}` : monatsname(schluessel, true)
+}

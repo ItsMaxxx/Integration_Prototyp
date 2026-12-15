@@ -2,7 +2,7 @@
 
 import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
-import { requireZugriff, mitSicht } from "../middleware/zugriff.js";
+import { requireBereichsleitung, requireObjektleitung, requireZugriff, mitSicht } from "../middleware/zugriff.js";
 import * as mangelModel from "../../model/mangelModel.js";
 import * as db from "../../model/database.js";
 
@@ -21,14 +21,14 @@ router.get("/api/maengel/:id", requireAuth, requireZugriff("mangel"), (req, res)
 });
 
 // API-Endpunkt: Statuswechsel ({ status }) oder Angaben ändern ({ verantwortlich, frist, kategorie, angebotEur })
-router.patch("/api/maengel/:id", requireAuth, requireZugriff("mangel"), (req, res) => {
+router.patch("/api/maengel/:id", requireAuth, requireObjektleitung, requireZugriff("mangel"), (req, res) => {
   const id = Number(req.params.id);
   const { status, ...angaben } = req.body || {};
   antworte(res, status ? mangelModel.wechsleStatus(id, status, req.session.user) : mangelModel.aendere(id, angaben, req.session.user));
 });
 
-// API-Endpunkt: Angebot über der Freigabegrenze freigeben (nur Leitung)
-router.post("/api/maengel/:id/freigeben", requireAuth, requireZugriff("mangel"), (req, res) => {
+// API-Endpunkt: Angebot über der Freigabegrenze freigeben (nur Bereichsleitung)
+router.post("/api/maengel/:id/freigeben", requireAuth, requireBereichsleitung, requireZugriff("mangel"), (req, res) => {
   antworte(res, mangelModel.gibFrei(Number(req.params.id), req.session.user));
 });
 

@@ -15,6 +15,7 @@ const { login, seedDemoBenutzer, seedDemoRollen } = await import("../model/authM
 const { seedDemo } = await import("../scripts/seed.js");
 const { cockpit, entscheidungen } = await import("../model/cockpitModel.js");
 const { faelligeMails } = await import("../model/erinnerungModel.js");
+const { heimFuer, startseiteFuer } = await import("../model/einstellungenModel.js");
 const { objekteUnter, sichtbareObjekte } = await import("../model/zugriffModel.js");
 after(() => {
   db.close();
@@ -70,18 +71,30 @@ test("Prüffälle schlagen die richtige Anlage vor, Mängel haben einen Verlauf 
   }
 });
 
-test("Erfundene Objektleitungen können sich nicht anmelden und bekommen keine E-Mails", (t) => {
+test("Drei Demo-Konten, je Ebene eines; erfundene Objektleitungen können sich nicht anmelden und bekommen keine E-Mails", (t) => {
   t.after(() => mock.timers.reset());
   seedeAm("2026-12-14");
   const [demo, ...erfunden] = q.getAlleBenutzer();
-  assert.equal(erfunden.length, 7);
+  const leitungen = erfunden.splice(-2);
+  assert.equal(erfunden.length, 16);
   for (const b of erfunden) {
-    assert.equal(login(b.email, "gesperrt").success, false);
+    assert.equal(login(b.email, "gesperrt", "objektleitung").success, false);
     assert.deepEqual(faelligeMails(b), []);
   }
-  assert.equal(login(demo.email, "nur-im-test").success, true);
-  const eigene = sichtbareObjekte({ id: demo.id, rolle: "objektleitung" }).map((id) => q.getObjektById(id).name);
-  assert.deepEqual(eigene.sort(), ["Bürohaus Mainzer Landstraße", "Einkaufszentrum Westpark"]);
+
+  // Je Ebene ein Konto, das nur an der eigenen Oberfläche gilt
+  const ROLLEN = ["objektleitung", "bereichsleitung", "niederlassungsleitung"];
+  [demo, ...leitungen].forEach((b, i) => {
+    assert.deepEqual(ROLLEN.filter((rolle) => login(b.email, "nur-im-test", rolle).success), [ROLLEN[i]]);
+    assert.equal(login(b.email, "nur-im-test").success, false, "ohne Ebene keine Anmeldung");
+  });
+
+  // Jede Objektleitung hat genau ein Objekt
+  const jeLeitung = [demo, ...erfunden].map((b) => sichtbareObjekte({ id: b.id, rolle: "objektleitung" }).length);
+  assert.deepEqual(new Set(jeLeitung), new Set([1]));
+  const { user } = login(demo.email, "nur-im-test", "objektleitung");
+  assert.equal(heimFuer(user), "/rhein-main/frankfurt/mainzer-landstrasse");
+  assert.equal(startseiteFuer(user), "/rhein-main/frankfurt/mainzer-landstrasse/uebersicht");
   const prueffaelle = q.getProtokolle({ objektIds: sichtbareObjekte({ id: demo.id, rolle: "objektleitung" }), zuordnung: "pruefen" });
   assert.equal(prueffaelle.length, 0, "Testpersonen starten ohne Prüffall (H4)");
 });

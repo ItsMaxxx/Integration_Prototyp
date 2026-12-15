@@ -136,6 +136,16 @@ export const insertRolle = ({ benutzerId, rolle, einheitId }) =>
   db.prepare(`INSERT INTO benutzer_rollen (benutzer_id, rolle, einheit_id) VALUES (?, ?, ?)`).run(benutzerId, rolle, einheitId ?? null)
     .lastInsertRowid;
 
+// Alle Objektleitungen mit ihrem Objekt (null = frei). Hat jemand mehrere, erscheint jedes in einer eigenen Zeile.
+export const getObjektleitungen = () =>
+  db
+    .prepare(
+      `SELECT b.id, b.name, b.email, o.id AS objekt_id, o.name AS objekt_name
+       FROM benutzer b JOIN benutzer_rollen r ON r.benutzer_id = b.id AND r.rolle = 'objektleitung'
+       LEFT JOIN objekte o ON o.objektleitung_id = b.id ORDER BY b.name, o.name`,
+    )
+    .all();
+
 export const getEinstellungen = (benutzerId) =>
   db
     .prepare(
@@ -278,6 +288,17 @@ export const deleteLeereAnlagen = (objektId) =>
 
 export const getAlleNachunternehmer = () =>
   db.prepare(`SELECT id, firma, ansprechpartner, email, telefon, konditionen FROM nachunternehmer ORDER BY firma`).all();
+
+// Firmen mit der Zahl ihrer Leistungen in den übergebenen Objekten (eigene) und insgesamt (gesamt)
+export const getNachunternehmerMitEinsatz = (objektIds) =>
+  db
+    .prepare(
+      `SELECT n.id, n.firma, n.ansprechpartner, n.email, n.telefon, n.konditionen, COUNT(p.id) AS gesamt,
+              COALESCE(SUM(${nurObjekte("p.objekt_id", objektIds)}), 0) AS eigene
+       FROM nachunternehmer n LEFT JOIN positionen p ON p.nachunternehmer_id = n.id
+       GROUP BY n.id ORDER BY n.firma`,
+    )
+    .all(...idParameter(objektIds));
 
 export const insertNachunternehmer = ({ firma, ansprechpartner, email, telefon, konditionen }) =>
   db

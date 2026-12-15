@@ -2,7 +2,7 @@
 
 import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
-import { requireZugriff } from "../middleware/zugriff.js";
+import { requireObjektleitung, requireZugriff } from "../middleware/zugriff.js";
 import * as db from "../../model/database.js";
 import { mitAmpel } from "../lib/plan.js";
 import { erzeugeStichworte } from "../lib/fachbegriffe.js";
@@ -29,7 +29,7 @@ router.get("/api/anlagen/:id", requireAuth, requireZugriff("anlage"), (req, res)
 });
 
 // API-Endpunkt: Stammdaten pflegen (Equipment-Nr. hilft der Zuordnung)
-router.patch("/api/anlagen/:id", requireAuth, requireZugriff("anlage"), (req, res) => {
+router.patch("/api/anlagen/:id", requireAuth, requireObjektleitung, requireZugriff("anlage"), (req, res) => {
   const anlage = db.getAnlageById(Number(req.params.id));
   const neu = { ...anlage };
   for (const feld of TEXTFELDER) {
@@ -49,7 +49,7 @@ router.patch("/api/anlagen/:id", requireAuth, requireZugriff("anlage"), (req, re
 });
 
 // API-Endpunkt: eigene Vorwarnzeit einer Leistung (null = persönliche Einstellung gilt)
-router.patch("/api/positionen/:id/vorwarnung", requireAuth, requireZugriff("position"), (req, res) => {
+router.patch("/api/positionen/:id/vorwarnung", requireAuth, requireObjektleitung, requireZugriff("position"), (req, res) => {
   const monate = req.body?.monate;
   if (monate !== null && (!Number.isInteger(monate) || monate < 1 || monate > 24)) {
     return res.status(400).json({ success: false, message: "Vorwarnzeit bitte in Monaten zwischen 1 und 24 angeben." });

@@ -3,9 +3,9 @@
 import * as db from "./database.js";
 import { einheitPfad, objektPfad } from "./adresseModel.js";
 import { objekteUnter, ziele } from "./zugriffModel.js";
-import { gewerkMatrix, objektStand, puenktlichkeit, quoteHeute, ueberblick, ueberfaellig, verlauf } from "../controller/lib/kennzahlen.js";
-import { brauchtFreigabe } from "../controller/lib/mangelStatus.js";
-import { heuteIso, plusTage, tageZwischen } from "../controller/lib/plan.js";
+import { gewerkMatrix, objektStand, puenktlichkeit, quoteHeute, ueberblick, ueberfaellig, VERGABE_MONATE, verlauf } from "../controller/lib/kennzahlen.js";
+import { brauchtFreigabe, istAbgeschlossen } from "../controller/lib/mangelStatus.js";
+import { heuteIso, istVergeben, plusMonate, plusTage, tageZwischen } from "../controller/lib/plan.js";
 import { slugify } from "../controller/lib/slug.js";
 
 // Cockpits der Niederlassungs- und Bereichsleitung. Die Ebene darüber sieht Summen, Verläufe und Ausreißer;
@@ -35,7 +35,9 @@ function objektZeilen(objektIds, termine, einheiten) {
       id: o.id,
       einheitId: o.einheit_id,
       name: o.name,
+      slug: o.slug,
       pfad: objektPfad(o, einheiten),
+      objektleitungId: o.objektleitung_id,
       objektleitung: o.objektleitung_name,
       ...u,
       prueffaelle: z.prueffaelle,
@@ -65,6 +67,7 @@ export function cockpit(einheit, objektIds) {
       return {
         id: b.id,
         name: b.name,
+        slug: b.slug,
         pfad: einheitPfad(b.id, einheiten),
         ...ueberblick(termine.filter((t) => ids.includes(t.objekt_id))),
         stand: zaehleStand(eigene),
@@ -86,6 +89,43 @@ export function cockpit(einheit, objektIds) {
   };
 }
 
+// Ein Objekt für die Leitung: Kennzahlen, Verlauf, Gewerke und die hochgestuften Fälle. Einzelne Anlagen, Termine und
+// Berichte bleiben bei der Objektleitung.
+export function objektblatt(objektId) {
+  const heute = heuteIso();
+  const bis = plusMonate(heute, VERGABE_MONATE);
+  const einheiten = db.getAlleEinheiten();
+  const objekt = db.getObjektById(objektId);
+  const termine = db.getAlleTermine([objektId]);
+  const offen = termine.filter((t) => t.status === "offen");
+  const [zeile] = objektZeilen([objektId], termine, einheiten);
+  const anstehend = offen.filter((t) => t.faellig_am >= heute && t.faellig_am <= bis);
+  const maengel = db.getMaengel({ objektId }).filter((m) => !istAbgeschlossen(m.status));
+  return {
+    objekt: {
+      ...zeile,
+      adresse: objekt.adresse,
+      auftraggeber: objekt.auftraggeber,
+      objektleitungEmail: db.getAlleBenutzer().find((b) => b.id === objekt.objektleitung_id)?.email ?? null,
+      anlagen: db.getAnlagenByObjekt(objektId).length,
+      maengelOffen: maengel.length,
+    },
+    ziele: ziele(objekt.einheit_id, einheiten),
+    verlauf: [{ id: objekt.id, name: objekt.name, punkte: verlauf(termine, 12) }],
+    gewerke: [...new Set(termine.map((t) => t.gewerk || "ohne Gewerk"))].sort((a, b) => a.localeCompare(b, "de")).map((gewerk) => {
+      const im = (liste) => liste.filter((t) => (t.gewerk || "ohne Gewerk") === gewerk);
+      return {
+        gewerk,
+        ueberfaellig: im(ueberfaellig(offen, heute)).length,
+        anstehend: im(anstehend).length,
+        nichtBeauftragt: im(anstehend).filter((t) => !istVergeben(t)).length,
+        firmen: [...new Set(im(offen).map((t) => t.nachunternehmer_firma || (istVergeben(t) ? "eigene Teams" : null)).filter(Boolean))].sort(),
+      };
+    }),
+    faelle: entscheidungen([objektId]),
+  };
+}
+
 // Nachweisquote je Monatsende: beim Bereich eine Reihe, bei der Niederlassung eine je Bereich.
 // Dazu die überfälligen Termine je Objekt mit denselben Filtern.
 export function verlaufFuer(einheit, objektIds, { monate = 12, ...filter } = {}) {
@@ -104,7 +144,7 @@ export function verlaufFuer(einheit, objektIds, { monate = 12, ...filter } = {})
     reihen,
     ueberfaelligJeObjekt: db
       .getAlleObjekte(objektIds)
-      .map((o) => ({ id: o.id, name: o.name, pfad: objektPfad(o, einheiten), anzahl: rot.filter((t) => t.objekt_id === o.id).length }))
+      .map((o) => ({ id: o.id, name: o.name, slug: o.slug, pfad: objektPfad(o, einheiten), anzahl: rot.filter((t) => t.objekt_id === o.id).length }))
       .sort((a, b) => b.anzahl - a.anzahl || a.name.localeCompare(b.name)),
   };
 }
@@ -117,8 +157,8 @@ export function gewerkeFuer(einheit, objektIds, metrik) {
   const bereichVon = new Map(objekte.map((o) => [o.id, o.einheit_id]));
   return {
     spalten: bereiche.length
-      ? bereiche.map((b) => ({ id: b.id, name: b.name, pfad: einheitPfad(b.id, einheiten) }))
-      : objekte.map((o) => ({ id: o.id, name: o.name, pfad: objektPfad(o, einheiten) })),
+      ? bereiche.map((b) => ({ id: b.id, name: b.name, bereich: b.slug, pfad: einheitPfad(b.id, einheiten) }))
+      : objekte.map((o) => ({ id: o.id, name: o.name, slug: o.slug, pfad: objektPfad(o, einheiten) })),
     zeilen: gewerkMatrix(db.getAlleTermine(objektIds), bereiche.length ? (t) => bereichVon.get(t.objekt_id) : (t) => t.objekt_id, metrik),
   };
 }
@@ -135,37 +175,44 @@ export function nachunternehmerFuer(objektIds, filter) {
   };
 }
 
-// Wer macht was wo: jede extern vergebene Leistung mit Firma und Ansprechpartner (US08)
+// Wer macht was wo: jede Leistung mit Firma und Ansprechpartner (US08). Auch intern vergebene und noch offene, sonst
+// fände man die Lüftungsanlage nicht, die das eigene Team wartet.
 export function werMachtWas(objektIds) {
   const einheiten = db.getAlleEinheiten();
   const objekte = new Map(db.getAlleObjekte(objektIds).map((o) => [o.id, o]));
   const kontakte = new Map(db.getAlleNachunternehmer().map((n) => [n.id, n]));
-  return [...objekte.values()].flatMap((o) =>
-    db
+  return [...objekte.values()].flatMap((o) => {
+    const standorte = new Map(db.getAnlagenByObjekt(o.id).map((a) => [a.id, a.standort]));
+    return db
       .getPositionenByObjekt(o.id)
-      .filter((p) => p.nachunternehmer_id)
       .map((p) => {
         const n = kontakte.get(p.nachunternehmer_id);
         return {
           id: p.id,
           objekt: o.name,
+          objektId: o.id,
+          objektPfad: objektPfad(o, einheiten),
           bereich: o.bereich_name,
           pfad: `${objektPfad(o, einheiten)}/anlagen/${p.anlage_slug}`,
           portalToken: o.portal_token,
           anlage: p.anlage,
           art: p.art,
           leistung: p.leistung,
-          firma: n.firma,
-          ansprechpartner: n.ansprechpartner,
-          telefon: n.telefon,
-          email: n.email,
+          gewerk: p.gewerk || "ohne Gewerk",
+          standort: standorte.get(p.anlage_id) || null,
+          verantwortung: p.verantwortung,
+          kostenstelle: p.kostenstelle,
+          firma: n?.firma ?? null,
+          ansprechpartner: n?.ansprechpartner ?? null,
+          telefon: n?.telefon ?? null,
+          email: n?.email ?? null,
         };
-      }),
-  );
+      });
+  });
 }
 
 // Hochgestufte Fälle für die Bereichsleitung. Regeln: SV-Prüfung überfällig, Angebot über der Freigabegrenze,
-// Prüffall länger offen als erlaubt. Jeder Fall trägt seine Adresse.
+// Prüffall länger offen als erlaubt. adresse führt zu einer Seite der Leitung: zum Mangel bzw. zum Objektblatt.
 export function entscheidungen(objektIds) {
   const heute = heuteIso();
   const einheiten = db.getAlleEinheiten();
@@ -194,7 +241,7 @@ export function entscheidungen(objektIds) {
         anlage: t.anlage,
         firma: t.nachunternehmer_firma,
         tage: tageZwischen(t.faellig_am, heute),
-        adresse: `${objekte.get(t.objekt_id).pfad}/anlagen/${t.anlage_slug}`,
+        adresse: `${objekte.get(t.objekt_id).pfad}/uebersicht`,
         erinnertAm: erinnert("termin_id", t.id),
       }),
     );
@@ -211,7 +258,7 @@ export function entscheidungen(objektIds) {
       titel: m.beschreibung,
       betrag: m.angebot_eur,
       grenze: objekte.get(m.objekt_id).ziele.freigabeGrenzeEur,
-      adresse: `${objekte.get(m.objekt_id).pfad}/maengel/freigabe/${m.nummer}`,
+      adresse: `${einheitPfad(objekte.get(m.objekt_id).einheit_id, einheiten)}/maengel/freigabe/${m.nummer}`,
       offen: true,
     }));
 
@@ -227,7 +274,7 @@ export function entscheidungen(objektIds) {
         ...basis(p.objekt_id),
         titel: p.dateiname,
         tage,
-        adresse: `${objekte.get(p.objekt_id).pfad}/nachweise/prueffaelle/${p.nummer}`,
+        adresse: `${objekte.get(p.objekt_id).pfad}/uebersicht`,
         erinnertAm: erinnert("protokoll_id", p.id),
       }),
     );

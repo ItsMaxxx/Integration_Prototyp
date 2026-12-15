@@ -6,7 +6,8 @@ import * as db from "./database.js";
 import { mitAmpel, kennzahlen, vorschau, isoDatum, VORWARNUNG_STANDARD_MONATE } from "../controller/lib/plan.js";
 import { eindeutigerSlug } from "../controller/lib/slug.js";
 import { objektPfad } from "./adresseModel.js";
-import { sichtbareEinheiten, sichtbareObjekte } from "./zugriffModel.js";
+import { pruefeZuweisung } from "./objektleitungModel.js";
+import { sichtbareEinheiten } from "./zugriffModel.js";
 
 function zaehlerMap(objektIds) {
   return new Map(db.getZaehlerJeObjekt(objektIds).map((z) => [z.objekt_id, z]));
@@ -54,16 +55,19 @@ export function vorschauFuer({ objektIds, monate = 6, vorwarnungMonate = VORWARN
   return vorschau(db.getAlleTermine(objektIds), monate, undefined, vorwarnungMonate);
 }
 
-// benutzer legt das Objekt an: eine Objektleitung wird dort eingetragen, eine Bereichsleitung legt es in ihrem Bereich an
-export function anlegen({ name, adresse, auftraggeber, planStart, einheitId, slug }, benutzer) {
+// Objekte legt die Leitung an, in einem ihrer Bereiche. Die Objektleitung liest danach das LV ein.
+export function anlegen({ name, adresse, auftraggeber, planStart, einheitId, slug, objektleitungId }, benutzer) {
   try {
     if (!name || !String(name).trim()) return { success: false, message: "Objektname fehlt." };
     const start = planStart && /^\d{4}-\d{2}-\d{2}$/.test(planStart) ? planStart : ersterDesMonats();
     const bereich = bereichFuer(Number(einheitId) || null, benutzer);
     if (!bereich) return { success: false, message: "Für diesen Bereich haben Sie keinen Zugriff." };
+    const leitung = Number(objektleitungId) || null;
+    const absage = leitung && pruefeZuweisung(leitung);
+    if (absage) return absage;
     const id = db.insertObjekt({
       einheitId: bereich,
-      objektleitungId: benutzer.rolle === "objektleitung" ? benutzer.id : null,
+      objektleitungId: leitung,
       name: String(name).trim(),
       slug: eindeutigerSlug(slug || name, db.getObjektSlugs(bereich)),
       adresse: adresse || null,
@@ -81,11 +85,6 @@ export function anlegen({ name, adresse, auftraggeber, planStart, einheitId, slu
 // Bereich eines neuen Objekts. Jedes Objekt braucht einen, sonst hätte es keine Adresse.
 function bereichFuer(gewuenscht, benutzer) {
   const bereiche = db.getAlleEinheiten().filter((e) => e.typ === "bereich").map((e) => e.id);
-  if (benutzer.rolle === "objektleitung") {
-    // der Bereich ihrer bisherigen Objekte, sonst der erste
-    const eigener = db.getAlleObjekte(sichtbareObjekte(benutzer))[0]?.einheit_id;
-    return eigener || db.getErsterBereich()?.id || null;
-  }
   const erlaubt = sichtbareEinheiten(benutzer).filter((id) => bereiche.includes(id));
   return gewuenscht ? erlaubt.find((id) => id === gewuenscht) || null : erlaubt[0] || null;
 }

@@ -3,18 +3,21 @@
 import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { mitSicht } from "../middleware/zugriff.js";
+import * as db from "../../model/database.js";
 import * as berichtModel from "../../model/berichtModel.js";
 
 const router = express.Router();
 
-// API-Endpunkt: Daten des Monatsberichts. ?objektId=1&monat=2026-11
-router.get("/api/berichte/monat", requireAuth, mitSicht, (req, res) => {
-  const objektId = Number(req.query.objektId) || null;
-  const monat = String(req.query.monat || "");
-  if (!objektId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(monat)) {
-    return res.status(400).json({ success: false, message: "objektId und monat (z. B. 2026-11) angeben." });
-  }
-  res.json({ success: true, bericht: berichtModel.monatsbericht(objektId, monat) });
-});
+// API-Endpunkte: Daten der Berichte. ?objektId=1 oder ?einheitId=3, &zeitraum=2026-11 | 2026-q4 | 2026
+// Ohne Zeitraum: Rückblick auf den letzten Monat, Ausblick auf das nächste Quartal
+for (const art of ["rueckblick", "ausblick"]) {
+  router.get(`/api/berichte/${art}`, requireAuth, mitSicht, (req, res) => {
+    const { objektId, einheitId, zeitraum } = req.query;
+    if (!Number(objektId) && !Number(einheitId)) return res.status(400).json({ success: false, message: "objektId oder einheitId angeben." });
+    const einheit = Number(objektId) ? null : db.getAlleEinheiten().find((e) => e.id === Number(einheitId));
+    const result = berichtModel[art](req.objektIds, zeitraum ? String(zeitraum) : null, einheit);
+    res.status(result.success ? 200 : 400).json(result);
+  });
+}
 
 export default router;

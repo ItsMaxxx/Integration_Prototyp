@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
-import { mitSicht } from '../lib/adresse'
+import { baueAdresse, mitSicht } from '../lib/adresse'
 import { ART } from '../begriffe'
 import InfoBox from '../components/InfoBox'
+import { Objektfilter, gewaehltesObjekt } from '../components/Leitung'
 import { Segmente } from './Uebersicht'
 import './Nachunternehmer.css'
 
@@ -11,8 +12,8 @@ const LEER = { firma: '', ansprechpartner: '', email: '', telefon: '', kondition
 
 export default function Nachunternehmer({ kontext }) {
   if (kontext.unterseite === 'puenktlichkeit') return <Puenktlichkeit kontext={kontext} />
-  if (kontext.unterseite === 'wer-macht-was') return <WerMachtWas kontext={kontext} />
-  return <Kontakte />
+  if (kontext.unterseite === 'kontakte') return <Kontakte kontext={kontext} />
+  return <WerMachtWas kontext={kontext} />
 }
 
 const URTEIL = (prozent) =>
@@ -30,9 +31,12 @@ function Puenktlichkeit({ kontext }) {
     else neu.set(schluessel, wert)
     setSuche(neu, { replace: true })
   }
+  // Die Leitung filtert nach Objekt; im Objekt ist die Sicht schon richtig
+  const objekt = kontext.objekt ? null : gewaehltesObjekt(kontext, suche)
+  const sicht = objekt ? `objektId=${objekt.id}` : kontext.sicht
   useEffect(() => {
-    api(mitSicht(`/api/nachunternehmer/kennzahlen?gewerk=${encodeURIComponent(gewerk)}&leistung=${leistung}`, kontext)).then((d) => d.success && setDaten(d))
-  }, [kontext.sicht, gewerk, leistung])
+    api(mitSicht(`/api/nachunternehmer/kennzahlen?gewerk=${encodeURIComponent(gewerk)}&leistung=${leistung}`, { sicht })).then((d) => d.success && setDaten(d))
+  }, [sicht, gewerk, leistung])
   if (!daten) return <div className="laden">Lade Pünktlichkeit …</div>
 
   return (
@@ -45,6 +49,7 @@ function Puenktlichkeit({ kontext }) {
       </div>
       <section className="karte">
         <div className="filter">
+          {!kontext.objekt && <Objektfilter kontext={kontext} objekt={objekt} />}
           <label className="filter__wahl">
             Gewerk
             <select value={gewerk} onChange={(e) => setze('gewerk', e.target.value)}>
@@ -95,57 +100,82 @@ function Puenktlichkeit({ kontext }) {
   )
 }
 
-// Jede vergebene Leistung mit Firma und Ansprechpartner (US08)
+const INTERN = 'Eigene Teams'
+const OFFEN = 'Noch nicht vergeben'
+const ausfuehrende = (l) => l.firma || (l.kostenstelle ? INTERN : OFFEN)
+
+// Zum schnellen Nachschlagen: Welche Firma ist für diese Anlage zuständig, und wen rufe ich an? (US08)
 function WerMachtWas({ kontext }) {
   const [leistungen, setLeistungen] = useState(null)
   const [suche, setSuche] = useSearchParams()
   const firma = suche.get('firma') || 'alle'
+  const gewerk = suche.get('gewerk') || 'alle'
+  const text = suche.get('suche') || ''
   useEffect(() => {
     api(mitSicht('/api/nachunternehmer/leistungen', kontext)).then((d) => setLeistungen(d.leistungen || []))
   }, [kontext.sicht])
   if (!leistungen) return <div className="laden">Lade Leistungen …</div>
-  const liste = leistungen.filter((l) => firma === 'alle' || l.firma === firma)
+
+  const setze = (schluessel, wert) => {
+    const neu = new URLSearchParams(suche)
+    if (!wert || wert === 'alle') neu.delete(schluessel)
+    else neu.set(schluessel, wert)
+    setSuche(neu, { replace: true })
+  }
+  const eines = Boolean(kontext.objekt)
+  const objekt = eines ? null : gewaehltesObjekt(kontext, suche)
+  const worte = text.toLowerCase().split(/\s+/).filter(Boolean)
+  const liste = leistungen.filter((l) => {
+    const inhalt = [l.anlage, l.leistung, l.gewerk, l.standort, l.firma, l.ansprechpartner, !eines && l.objekt].filter(Boolean).join(' ').toLowerCase()
+    return (!objekt || l.objektId === objekt.id) && (firma === 'alle' || ausfuehrende(l) === firma) && (gewerk === 'alle' || l.gewerk === gewerk) && worte.every((w) => inhalt.includes(w))
+  })
+  const werte = (feld) => [...new Set(leistungen.map(feld))].sort((a, b) => a.localeCompare(b, 'de'))
 
   return (
     <div className="seite">
       <div className="seite__kopf">
         <div>
           <h1>Wer macht was wo</h1>
-          <p className="untertitel">Jede vergebene Leistung mit Firma und Ansprechpartner, damit Rückfragen sofort an die richtige Stelle gehen.</p>
+          <p className="untertitel">Welche Firma ist für welche Anlage zuständig, und wen rufen Sie an? Auch Leistungen der eigenen Teams stehen hier.</p>
         </div>
       </div>
       <section className="karte">
         <div className="filter">
+          {!eines && <Objektfilter kontext={kontext} objekt={objekt} />}
+          <label className="filter__wahl">
+            Suche
+            <input type="search" value={text} placeholder="z. B. Lüftung oder Aufzug" onChange={(e) => setze('suche', e.target.value)} />
+          </label>
+          <label className="filter__wahl">
+            Gewerk
+            <select value={gewerk} onChange={(e) => setze('gewerk', e.target.value)}>
+              <option value="alle">Alle Gewerke</option>
+              {werte((l) => l.gewerk).map((g) => <option key={g}>{g}</option>)}
+            </select>
+          </label>
           <label className="filter__wahl">
             Firma
-            <select
-              value={firma}
-              onChange={(e) => {
-                const neu = new URLSearchParams(suche)
-                if (e.target.value === 'alle') neu.delete('firma')
-                else neu.set('firma', e.target.value)
-                setSuche(neu, { replace: true })
-              }}
-            >
-              <option value="alle">Alle Firmen</option>
-              {[...new Set(leistungen.map((l) => l.firma))].sort().map((f) => <option key={f}>{f}</option>)}
+            <select value={firma} onChange={(e) => setze('firma', e.target.value)}>
+              <option value="alle">Alle</option>
+              {werte(ausfuehrende).map((f) => <option key={f}>{f}</option>)}
             </select>
           </label>
         </div>
         {liste.length === 0 ? (
-          <div className="leer">Noch keine Leistung an einen Nachunternehmer vergeben.</div>
+          <div className="leer">{leistungen.length ? 'Nichts gefunden. Ändern Sie Suche oder Filter.' : 'Noch keine Leistungen. Sie entstehen beim Einlesen des LV.'}</div>
+        ) : !eines ? (
+          <Zustaendigkeiten leistungen={liste} />
         ) : (
           <div className="tabelle-wrapper">
             <table>
-              <thead><tr><th>Objekt</th><th>Anlage und Leistung</th><th>Firma</th><th>Ansprechpartner</th><th>Upload-Seite</th></tr></thead>
+              <thead><tr><th>Anlage und Leistung</th><th>Standort</th><th>Zuständig</th><th>Ansprechpartner</th></tr></thead>
               <tbody>
                 {liste.map((l) => (
                   <tr key={l.id}>
-                    <td>{l.objekt}<div className="leise">{l.bereich}</div></td>
                     <td><Link to={l.pfad}>{l.anlage}</Link><div className="leise">{ART[l.art]}{l.leistung ? ` · ${l.leistung}` : ''}</div></td>
-                    <td><strong>{l.firma}</strong></td>
-                    <td>{l.ansprechpartner || '–'}<div className="leise">{l.telefon}{l.telefon && l.email ? ' · ' : ''}{l.email && <a href={`mailto:${l.email}`}>{l.email}</a>}</div></td>
-                    <td><a href={`/upload/${l.portalToken}`} target="_blank" rel="noreferrer">Seite ansehen ↗</a></td>
+                    <td className="leise">{l.standort || '–'}</td>
+                    <td>{ausfuehrende(l) === OFFEN ? <Link to={baueAdresse(l.objektPfad, 'anlagen', 'vergabe')}>noch nicht vergeben …</Link> : <Zustaendig leistung={l} />}</td>
+                    <td><Kontakt leistung={l} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -157,15 +187,64 @@ function WerMachtWas({ kontext }) {
   )
 }
 
-// Stammdaten der Firmen
-function Kontakte() {
+function Zustaendig({ leistung: l }) {
+  if (l.firma) return <strong>{l.firma}</strong>
+  if (l.kostenstelle) return <>{INTERN}<div className="leise">{l.kostenstelle}</div></>
+  return <span className="text-gelb">noch nicht vergeben</span>
+}
+
+function Kontakt({ leistung: l }) {
+  return (
+    <>
+      {l.ansprechpartner || '–'}
+      <div className="leise">
+        {l.telefon && <a href={`tel:${l.telefon.replace(/[^+\d]/g, '')}`}>{l.telefon}</a>}
+        {l.telefon && l.email ? ' · ' : ''}
+        {l.email && <a href={`mailto:${l.email}`}>{l.email}</a>}
+      </div>
+    </>
+  )
+}
+
+// Für die Leitung zusammengefasst: eine Zeile je Objekt, Gewerk und Firma statt einer je Leistung
+function Zustaendigkeiten({ leistungen }) {
+  const gruppen = new Map()
+  for (const l of leistungen) {
+    const schluessel = [l.objektId, l.gewerk, l.firma || l.kostenstelle || ''].join('|')
+    if (!gruppen.has(schluessel)) gruppen.set(schluessel, { schluessel, l, anzahl: 0, anlagen: new Set() })
+    const g = gruppen.get(schluessel)
+    g.anzahl++
+    g.anlagen.add(l.anlage)
+  }
+  return (
+    <div className="tabelle-wrapper">
+      <table>
+        <thead><tr><th>Objekt</th><th>Gewerk</th><th>Zuständig</th><th>Ansprechpartner</th><th className="zahlspalte">Leistungen</th></tr></thead>
+        <tbody>
+          {[...gruppen.values()].map(({ schluessel, l, anzahl, anlagen }) => (
+            <tr key={schluessel}>
+              <td><Link to={baueAdresse(l.objektPfad, 'uebersicht')}>{l.objekt}</Link></td>
+              <td>{l.gewerk}<div className="leise">{[...anlagen].join(', ')}</div></td>
+              <td><Zustaendig leistung={l} /></td>
+              <td><Kontakt leistung={l} /></td>
+              <td className="zahlspalte">{anzahl}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// Stammdaten der Firmen, die in den eigenen Objekten arbeiten oder noch nirgends beauftragt sind
+function Kontakte({ kontext }) {
   const [liste, setListe] = useState(null)
   const [form, setForm] = useState(LEER)
   const [bearbeiteId, setBearbeiteId] = useState(null)
   const [fehler, setFehler] = useState('')
 
-  const laden = () => api('/api/nachunternehmer').then((d) => setListe(d.nachunternehmer || []))
-  useEffect(() => { laden() }, [])
+  const laden = () => api(mitSicht('/api/nachunternehmer', kontext)).then((d) => setListe((d.nachunternehmer || []).filter((n) => n.kontakt)))
+  useEffect(() => { laden() }, [kontext.sicht])
 
   const setze = (feld) => (e) => setForm({ ...form, [feld]: e.target.value })
 
@@ -182,8 +261,9 @@ function Kontakte() {
   }
 
   async function loeschen(n) {
-    if (!confirm(`${n.firma} löschen? Zugeordnete Positionen verlieren den Nachunternehmer.`)) return
-    await api(`/api/nachunternehmer/${n.id}`, { method: 'DELETE' })
+    if (!confirm(`${n.firma} löschen? Ihre Leistungen sind danach nicht mehr vergeben.`)) return
+    const antwort = await api(`/api/nachunternehmer/${n.id}`, { method: 'DELETE' })
+    setFehler(antwort.success ? '' : antwort.message)
     laden()
   }
 
@@ -192,7 +272,7 @@ function Kontakte() {
       <div className="seite__kopf">
         <div>
           <h1>Kontakte</h1>
-          <p className="untertitel">Externe Fachfirmen, an die Sie Leistungen vergeben. Die Upload-Seite ist für sie kostenlos.</p>
+          <p className="untertitel">{kontext.objekt ? 'Die Fachfirmen in diesem Objekt.' : 'Die Fachfirmen in Ihren Objekten.'} Die Upload-Seite ist für sie kostenlos.</p>
         </div>
       </div>
 
@@ -237,7 +317,7 @@ function Kontakte() {
           <div className="tabelle-wrapper">
             <table>
               <thead>
-                <tr><th>Firma</th><th>Ansprechpartner</th><th>Kontakt</th><th>Konditionen</th><th></th></tr>
+                <tr><th>Firma</th><th>Ansprechpartner</th><th>Kontakt</th><th>Konditionen</th><th className="zahlspalte">Leistungen</th><th></th></tr>
               </thead>
               <tbody>
                 {liste.map((n) => (
@@ -249,9 +329,12 @@ function Kontakte() {
                       {n.telefon && <div className="leise">{n.telefon}</div>}
                     </td>
                     <td>{n.konditionen || '–'}</td>
+                    <td className="zahlspalte">
+                      {n.leistungen > 0 ? <Link to={baueAdresse(kontext.basis, 'nachunternehmer', 'wer-macht-was', null, { firma: n.firma })}>{n.leistungen}</Link> : <span className="leise">noch keine</span>}
+                    </td>
                     <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <button className="btn btn--klein" onClick={() => { setBearbeiteId(n.id); setForm(n); window.scrollTo(0, 0) }}>Bearbeiten</button>{' '}
-                      <button className="btn btn--klein btn--gefahr" onClick={() => loeschen(n)}>✕</button>
+                      <button className="btn btn--klein btn--gefahr" disabled={n.auchAnderswo} title={n.auchAnderswo ? 'Arbeitet auch in anderen Objekten und lässt sich deshalb nicht löschen' : 'Firma löschen'} onClick={() => loeschen(n)}>✕</button>
                     </td>
                   </tr>
                 ))}

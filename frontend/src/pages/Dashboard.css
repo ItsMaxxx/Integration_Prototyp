@@ -125,14 +125,3 @@
   font-size: 0.72rem;
   color: var(--text-leise);
 }
-
-/* Neues Objekt */
-.neues-objekt {
-  margin-bottom: 1rem;
-}
-.neues-objekt__felder {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0.9rem;
-}

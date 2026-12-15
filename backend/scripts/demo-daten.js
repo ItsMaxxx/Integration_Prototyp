@@ -70,9 +70,10 @@ export const OFFEN_LASSEN = ["1.1", "2.1", "3.1", "3.2", "5.1"];
 // Portfolio für die Cockpits: 3 Bereiche, 17 Objekte (Vorlage: Klickprototyp v2). Alles frei erfunden.
 // ---------------------------------------------------------------------------
 
-// Weitere Objektleitungen, damit die Leitung sieht, wer zuständig ist. Sie können sich nicht anmelden und bekommen
-// keine E-Mails. Objekte ohne Objektleitung gehören dem Demo-Benutzer.
+// Eine Objektleitung hat genau ein Objekt. Diese hier können sich nicht anmelden und bekommen keine E-Mails.
+// Das Objekt ohne Objektleitung (Bürohaus Mainzer Landstraße) gehört der Demo-Objektleitung aus der .env.
 export const OBJEKTLEITUNGEN = {
+  hartmann: { name: "Nina Hartmann", email: "nina.hartmann@demo.example" },
   kraemer: { name: "Jana Krämer", email: "jana.kraemer@demo.example" },
   aydin: { name: "Selin Aydin", email: "selin.aydin@demo.example" },
   wolf: { name: "Tobias Wolf", email: "tobias.wolf@demo.example" },
@@ -80,6 +81,14 @@ export const OBJEKTLEITUNGEN = {
   fuchs: { name: "Daniel Fuchs", email: "daniel.fuchs@demo.example" },
   vogel: { name: "Miriam Vogel", email: "miriam.vogel@demo.example" },
   braun: { name: "Stefan Braun", email: "stefan.braun@demo.example" },
+  keller: { name: "Anja Keller", email: "anja.keller@demo.example" },
+  demir: { name: "Emre Demir", email: "emre.demir@demo.example" },
+  schuster: { name: "Katrin Schuster", email: "katrin.schuster@demo.example" },
+  neumann: { name: "Jens Neumann", email: "jens.neumann@demo.example" },
+  petrovic: { name: "Ivana Petrović", email: "ivana.petrovic@demo.example" },
+  roth: { name: "Sabine Roth", email: "sabine.roth@demo.example" },
+  winkler: { name: "Markus Winkler", email: "markus.winkler@demo.example" },
+  albrecht: { name: "Lena Albrecht", email: "lena.albrecht@demo.example" },
 };
 
 // Anteil verspäteter Nachweise und Anteil der Berichte mit fehlender Pflichtangabe je Firma (Index in NACHUNTERNEHMER).
@@ -141,8 +150,8 @@ function leistungen(...eintraege) {
 }
 
 // maengel: an den letzten Bericht der Position posNr; stufe = erreichter Status, seitTagen = seit wann er bearbeitet wird
-// prueffall: Bericht, den die Nachweis-Engine nicht sicher zuordnen kann; er wartet seit tage Tagen. Nicht in den Objekten
-// des Demo-Benutzers: In den Produkttests (H4) sollen Testpersonen den ersten Prüffall selbst auslösen und finden.
+// prueffall: Bericht, den die Nachweis-Engine nicht sicher zuordnen kann; er wartet seit tage Tagen. Nicht im Objekt der
+// Demo-Objektleitung: In den Produkttests (H4) sollen Testpersonen den ersten Prüffall selbst auslösen und finden.
 export const OBJEKTE = [
   // Bereich Frankfurt: zwei Objekte zum Eingreifen, zwei zum Beobachten, zwei im Plan
   {
@@ -171,7 +180,7 @@ export const OBJEKTE = [
   },
   {
     bereich: "frankfurt", name: "Einkaufszentrum Westpark", slug: "westpark",
-    adresse: "Westparkallee 1, 60326 Frankfurt am Main", auftraggeber: "Westpark Center GmbH", monateZurueck: 12,
+    adresse: "Westparkallee 1, 60326 Frankfurt am Main", auftraggeber: "Westpark Center GmbH", objektleitung: "hartmann", monateZurueck: 12,
     positionen: leistungen(
       "rolltreppe", ["aufzug", { anlage: "Glasaufzug Mall" }], "sprinkler", ["sprinklerSv", { fristVorMonaten: 5 }], "bma", ["rwa", { fristVorMonaten: -4, ...NICHT_VERGEBEN }],
       ["rlt", { anlage: "RLT-Anlage Mall" }], "kaelte", "trinkwasser",
@@ -203,7 +212,7 @@ export const OBJEKTE = [
   },
   {
     bereich: "frankfurt", name: "Wohnanlage Riedberg", slug: "riedberg",
-    adresse: "Am Hügelpark 3–9, 60438 Frankfurt am Main", auftraggeber: "Wohnbau Riedberg eG", objektleitung: "wolf", monateZurueck: 10,
+    adresse: "Am Hügelpark 3–9, 60438 Frankfurt am Main", auftraggeber: "Wohnbau Riedberg eG", objektleitung: "keller", monateZurueck: 10,
     positionen: leistungen("aufzug", "rwa", "heizung", "trinkwasser", "hebeanlage", ["tor", { anlage: "Garagentor Tiefgarage" }]),
   },
 
@@ -223,18 +232,18 @@ export const OBJEKTE = [
   },
   {
     bereich: "wiesbaden", name: "Verwaltungsgebäude Biebrich", slug: "biebrich",
-    adresse: "Rheingaublick 12, 65203 Wiesbaden", auftraggeber: "Versorgungswerk Biebrich", objektleitung: "lorenz", monateZurueck: 12,
+    adresse: "Rheingaublick 12, 65203 Wiesbaden", auftraggeber: "Versorgungswerk Biebrich", objektleitung: "demir", monateZurueck: 12,
     positionen: leistungen("aufzug", ["aufzugHp", { letzteVorMonaten: 12 }], "bma", "tueren", "notlicht", "dguv", "heizung"),
     maengel: [{ posNr: "2.2", beschreibung: "Feststellanlage 1. OG löst verzögert aus", kategorie: "erheblicher Mangel", stufe: "nachpruefung", seitTagen: 95, fristInTagen: -30, angebotEur: 740 }],
   },
   {
     bereich: "wiesbaden", name: "Seniorenresidenz Sonnenberg", slug: "sonnenberg",
-    adresse: "Burgwiesenweg 4, 65191 Wiesbaden", auftraggeber: "Residenz Sonnenberg gGmbH", objektleitung: "fuchs", monateZurueck: 12,
+    adresse: "Burgwiesenweg 4, 65191 Wiesbaden", auftraggeber: "Residenz Sonnenberg gGmbH", objektleitung: "schuster", monateZurueck: 12,
     positionen: leistungen("aufzug", "bma", "rwa", "notlicht", "nea", "trinkwasser", "hebeanlage"),
   },
   {
     bereich: "wiesbaden", name: "Ärztehaus Schierstein", slug: "schierstein",
-    adresse: "Hafenblick 7, 65201 Wiesbaden", auftraggeber: "Ärztehaus Schierstein GbR", objektleitung: "lorenz", monateZurueck: 9,
+    adresse: "Hafenblick 7, 65201 Wiesbaden", auftraggeber: "Ärztehaus Schierstein GbR", objektleitung: "neumann", monateZurueck: 9,
     positionen: leistungen("aufzug", "loescher", "dguv", ["rlt", { anlage: "RLT-Anlage OP-Bereich" }], "trinkwasser"),
   },
 
@@ -256,22 +265,22 @@ export const OBJEKTE = [
   },
   {
     bereich: "darmstadt", name: "Rechenzentrum Weiterstadt", slug: "rechenzentrum-weiterstadt",
-    adresse: "Datenstraße 2, 64331 Weiterstadt", auftraggeber: "Südhessen Data GmbH", objektleitung: "vogel", monateZurueck: 12,
+    adresse: "Datenstraße 2, 64331 Weiterstadt", auftraggeber: "Südhessen Data GmbH", objektleitung: "petrovic", monateZurueck: 12,
     positionen: leistungen("bma", "usv", "nea", "blitz", "kaelte", ["rlt", { anlage: "RLT-Anlage Serverräume" }]),
   },
   {
     bereich: "darmstadt", name: "Bürohaus Rheinstraße", slug: "rheinstrasse",
-    adresse: "Rheinstraße 210, 64295 Darmstadt", auftraggeber: "Rheinstraße Objekt KG", objektleitung: "braun", monateZurueck: 11,
+    adresse: "Rheinstraße 210, 64295 Darmstadt", auftraggeber: "Rheinstraße Objekt KG", objektleitung: "roth", monateZurueck: 11,
     positionen: leistungen("aufzug", "loescher", "bma", "dguv", "heizung", ["tor", { anlage: "Rolltor Tiefgarage" }]),
   },
   {
     bereich: "darmstadt", name: "Produktionshalle Griesheim", slug: "griesheim",
-    adresse: "Werkring 11, 64347 Griesheim", auftraggeber: "Feinwerk Griesheim GmbH", objektleitung: "vogel", monateZurueck: 10,
+    adresse: "Werkring 11, 64347 Griesheim", auftraggeber: "Feinwerk Griesheim GmbH", objektleitung: "winkler", monateZurueck: 10,
     positionen: leistungen("sprinkler", "loescher", "dguv", ["tor", { anlage: "Hallentore (6 Stück)" }], "heizung"),
   },
   {
     bereich: "darmstadt", name: "Sporthalle Arheilgen", slug: "arheilgen",
-    adresse: "Am Sportfeld 1, 64291 Darmstadt", auftraggeber: "Sportstätten Arheilgen e. V.", objektleitung: "braun", monateZurueck: 9,
+    adresse: "Am Sportfeld 1, 64291 Darmstadt", auftraggeber: "Sportstätten Arheilgen e. V.", objektleitung: "albrecht", monateZurueck: 9,
     positionen: leistungen("rwa", "notlicht", ["rlt", { anlage: "RLT-Anlage Halle" }], "trinkwasser"),
   },
 ];

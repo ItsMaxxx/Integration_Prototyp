@@ -38,7 +38,7 @@ export default function Termine({ kontext }) {
   const art = suche.get('art') || 'alle'
   const stand = suche.get('stand') || 'alle'
   const gewerk = suche.get('gewerk')
-  // Jahresplan braucht ein Objekt; in „Meine Objekte“ ist das erste vorausgewählt
+  // Jahresplan braucht ein Objekt; oberhalb des Objekts ist das erste vorausgewählt
   const filterObjekt = objektId ? null : objekte.find((o) => o.slug === suche.get('objekt')) || (seite === 'jahresplan' ? objekte[0] : null)
 
   const heute = new Date().toISOString().slice(0, 10)

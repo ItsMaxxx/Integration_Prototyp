@@ -72,3 +72,30 @@ test("Freigabe nur durch die Leitung; eine neue Angebotssumme hebt sie auf", () 
   assert.equal(mangelModel.gibFrei(id, { ...LEITUNG_NORD, id: anna }).success, true);
   assert.equal(mangelModel.aendere(id, { angebotEur: 9000 }, ANNA).mangel.wartet_auf_leitung, true);
 });
+
+test("Objektleitungen: anlegen, zuweisen, jede hat höchstens ein Objekt", async () => {
+  const modell = await import("../model/objektleitungModel.js");
+  const { login } = await import("../model/authModel.js");
+  const angaben = { name: "Ben", email: "Ben@Test.example", passwort: "startpasswort" };
+  assert.equal(modell.anlegen({ ...angaben, passwort: "kurz" }).status, 400);
+  const { id: ben } = modell.anlegen(angaben);
+  assert.equal(modell.anlegen(angaben).status, 409, "E-Mail schon vergeben");
+  assert.equal(login("ben@test.example", "startpasswort", "objektleitung").success, true);
+  assert.equal(login("ben@test.example", "startpasswort", "bereichsleitung").success, false);
+
+  assert.deepEqual(modell.liste([o2]).map((l) => l.name), ["Ben"], "fremde bleiben unsichtbar, freie nicht");
+  assert.equal(modell.zuweisen(o2, ben).success, true);
+  assert.deepEqual(zugriff.sichtbareObjekte({ id: ben, rolle: "objektleitung" }), [o2]);
+  assert.equal(modell.zuweisen(o1, ben).status, 409);
+  assert.equal(modell.zuweisen(o2, null).success, true);
+  assert.equal(modell.zuweisen(o2, 999).status, 404);
+});
+
+test("Objektblatt: nur Summen und hochgestufte Fälle", async () => {
+  const { objektblatt } = await import("../model/cockpitModel.js");
+  const blatt = objektblatt(o1);
+  assert.equal(blatt.objekt.name, "o1");
+  assert.equal(blatt.objekt.maengelOffen, 1);
+  assert.ok(Array.isArray(blatt.faelle) && Array.isArray(blatt.gewerke));
+  assert.equal("termine" in blatt, false);
+});

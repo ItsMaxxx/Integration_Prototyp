@@ -3,9 +3,11 @@
 import { styleText } from "node:util";
 import * as db from "./database.js";
 import { VORWARNUNG_STANDARD_MONATE } from "../controller/lib/plan.js";
-import { einheitPfad } from "./adresseModel.js";
+import { einheitPfad, objektPfad } from "./adresseModel.js";
+import { sichtbareObjekte } from "./zugriffModel.js";
 
-export const STANDARD_STARTSEITE = "/meine-objekte/uebersicht";
+// Steht für „keine eigene Startseite gewählt“: dann öffnet sich die Übersicht der eigenen Ebene
+export const STANDARD_STARTSEITE = "/";
 
 export const BENACHRICHTIGUNGEN = {
   gelb: { titel: "Leistung wird gelb", text: "E-Mail, sobald eine Leistung in Ihre Vorwarnzeit kommt und noch nicht beauftragt ist.", standard: true },
@@ -29,7 +31,7 @@ export function lesen(benutzerId, standardStartseite = STANDARD_STARTSEITE) {
     benachrichtigungen: Object.fromEntries(
       Object.entries(BENACHRICHTIGUNGEN).map(([k, b]) => [k, typeof gespeichert[k] === "boolean" ? gespeichert[k] : b.standard]),
     ),
-    startseite: zeile?.startseite || standardStartseite,
+    startseite: zeile?.startseite && zeile.startseite !== STANDARD_STARTSEITE ? zeile.startseite : standardStartseite,
     standardVorwarnung: VORWARNUNG_STANDARD_MONATE,
   };
 }
@@ -47,7 +49,7 @@ export function speichern(benutzerId, eingabe = {}) {
     }
     const startseite = eingabe.startseite ?? bisher.startseite;
     if (typeof startseite !== "string" || !/^\/[a-z0-9\-/?=&_.%]*$/i.test(startseite) || startseite.startsWith("//")) {
-      return { success: false, message: "Die Startseite muss eine Adresse innerhalb von PROOFM sein, z. B. /meine-objekte/uebersicht." };
+      return { success: false, message: "Die Startseite muss eine Adresse innerhalb von PROOFM sein, z. B. /hilfe." };
     }
     const benachrichtigungen = { ...bisher.benachrichtigungen };
     for (const k of Object.keys(BENACHRICHTIGUNGEN)) {
@@ -66,18 +68,21 @@ export function speichern(benutzerId, eingabe = {}) {
   }
 }
 
-// Startseite nach der Anmeldung. Die gespeicherte gilt für die erste Rolle der Person; nach „Ansicht als“
-// öffnet sich die Startseite der gewählten Ebene, weil die gespeicherte dort gesperrt sein kann.
-export function startseiteFuer(user) {
-  const standard = ebenenPfad(user);
-  return user.ansichtId === user.ansichten?.[0]?.id ? lesen(user.id, standard).startseite : standard;
+// Startseite nach der Anmeldung: die gespeicherte, sonst die Übersicht der eigenen Ebene
+export const startseiteFuer = (user) => einstellungenFuer(user).startseite;
+
+export function einstellungenFuer(user) {
+  const heim = heimFuer(user);
+  return lesen(user.id, heim ? `${heim}/uebersicht` : STANDARD_STARTSEITE);
 }
 
-const ebenenPfad = (user) => `${heimFuer(user)}/uebersicht`;
-
-// Oberste Ebene der aktiven Rolle: /rhein-main, /rhein-main/frankfurt oder /meine-objekte
+// Adresse der eigenen Ebene: /rhein-main, /rhein-main/frankfurt oder das Objekt der Objektleitung.
+// Eine Objektleitung hat genau ein Objekt. Die Datenbank erlaubt mehrere; dann gilt das erste.
+// null = noch kein Objekt zugewiesen
 export function heimFuer(user) {
-  return (user.rolle !== "objektleitung" && user.einheitId && einheitPfad(user.einheitId)) || "/meine-objekte";
+  if (user.rolle !== "objektleitung") return einheitPfad(user.einheitId);
+  const objekt = db.getAlleObjekte(sichtbareObjekte(user))[0];
+  return objekt ? objektPfad(objekt) : null;
 }
 
 // Vorwarnzeit für die Ampel: Zahl oder { standard, wartung } (siehe plan.monateFuer)

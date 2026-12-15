@@ -16,6 +16,8 @@
 .objekttabelle th { white-space: normal; vertical-align: bottom; }
 .objekttabelle td:first-child { min-width: 210px; }
 .objekttabelle td.zahlspalte { white-space: nowrap; }
+.zeile--gewaehlt td { background: rgba(74, 163, 255, 0.1); }
+.zeile--summe td { border-top: 2px solid var(--karte-rand); }
 
 .objektbalken { display: flex; flex-direction: column; gap: 0.55rem; margin: 0.75rem 0 1rem; }
 .objektbalken__zeile { display: grid; grid-template-columns: minmax(130px, 40%) 1fr 2rem; gap: 0.75rem; align-items: center; font-size: 0.9rem; }
@@ -49,4 +51,14 @@ a.matrix__zelle:hover { outline: 2px solid var(--text); outline-offset: -2px; te
 .faelle__punkt--blau { background: var(--blau); }
 .faelle__punkt--gruen { background: var(--gruen); }
 .faelle__text { flex: 1 1 320px; line-height: 1.5; }
-.faelle__text code { word-break: break-all; }
+.objektbalken__spur--blau > span { background: var(--blau); }
+
+/* Summentabellen der Termine */
+.plan th, .plan td { padding-inline: 0.45rem; }
+.plan td:first-child { min-width: 190px; }
+.plan__leer { color: var(--grau); }
+.plan__luecke { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border-radius: 5px; background: rgba(245, 196, 81, 0.2); color: var(--gelb); font-weight: 700; text-align: center; }
+
+/* Knopf, der wie ein Link aussieht (setzt einen Filter) */
+.textknopf { font: inherit; text-align: left; padding: 0; border: 0; background: none; color: var(--blau); cursor: pointer; }
+.textknopf:hover { text-decoration: underline; }

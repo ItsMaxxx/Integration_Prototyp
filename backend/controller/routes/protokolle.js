@@ -3,7 +3,7 @@
 import express from "express";
 import fs from "fs";
 import { requireAuth } from "../middleware/authMiddleware.js";
-import { requireZugriff, mitSicht } from "../middleware/zugriff.js";
+import { requireObjektleitung, requireZugriff, mitSicht } from "../middleware/zugriff.js";
 import { protokollUpload, handleUpload } from "../lib/upload.js";
 import * as protokollModel from "../../model/protokollModel.js";
 import * as db from "../../model/database.js";
@@ -33,6 +33,7 @@ router.get("/api/protokolle/:kennung", requireAuth, mitSicht, (req, res) => {
 router.post(
   "/api/objekte/:id/protokolle",
   requireAuth,
+  requireObjektleitung,
   requireZugriff("objekt"),
   handleUpload(protokollUpload.array("dateien", 20)),
   async (req, res) => {
@@ -68,7 +69,7 @@ router.get("/api/anhaenge/:id/datei", requireAuth, requireZugriff("anhang"), (re
 });
 
 // API-Endpunkt: Zuordnung bestätigen/korrigieren (Human-in-the-Loop)
-router.post("/api/protokolle/:id/bestaetigen", requireAuth, requireZugriff("protokoll"), (req, res) => {
+router.post("/api/protokolle/:id/bestaetigen", requireAuth, requireObjektleitung, requireZugriff("protokoll"), (req, res) => {
   // terminId (ein Termin) oder terminIds (ein Bericht für mehrere Anlagen)
   const terminIds = Array.isArray(req.body?.terminIds) ? req.body.terminIds : [req.body?.terminId];
   if (!terminIds.some((t) => Number(t))) return res.status(400).json({ success: false, message: "terminId fehlt." });
@@ -77,13 +78,13 @@ router.post("/api/protokolle/:id/bestaetigen", requireAuth, requireZugriff("prot
 });
 
 // API-Endpunkt: Zuordnung aufheben
-router.post("/api/protokolle/:id/aufheben", requireAuth, requireZugriff("protokoll"), (req, res) => {
+router.post("/api/protokolle/:id/aufheben", requireAuth, requireObjektleitung, requireZugriff("protokoll"), (req, res) => {
   const result = protokollModel.aufheben(Number(req.params.id));
   res.status(result.success ? 200 : 400).json(result);
 });
 
 // API-Endpunkt: Protokoll löschen (Nachweis wird zurückgenommen)
-router.delete("/api/protokolle/:id", requireAuth, requireZugriff("protokoll"), (req, res) => {
+router.delete("/api/protokolle/:id", requireAuth, requireObjektleitung, requireZugriff("protokoll"), (req, res) => {
   const id = Number(req.params.id);
   const protokoll = db.getProtokollById(id);
   if (!protokoll) return res.status(404).json({ success: false, message: "Protokoll nicht gefunden." });

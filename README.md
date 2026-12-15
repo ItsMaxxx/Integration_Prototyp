@@ -13,7 +13,7 @@ Der Prototyp setzt die Roadmap-Stufe **„Now“** aus dem Strategiedokument um:
 | 2 · Wartungsplan & Disposition | Positionen mit gleichem Anlagennamen werden zu einer **Anlage** gebündelt (z. B. Aufzug: Wartung + Hauptprüfung); Termine für 24 Monate aus dem Zyklus, SV-Prüfungen rollierend ab dem tatsächlichen Prüfdatum; je Position intern (Kostenstelle) oder extern (Nachunternehmer) |
 | 3 · Nachweis-Engine | Protokolle per Upload (intern) oder **Nachunternehmer-Portal ohne Login** → Text lesen → automatisch der richtigen Wartungsposition zuordnen → Status „nachgewiesen“. Mängel werden als Folgeaufgaben extrahiert. Unsichere Fälle werden **Prüffälle** mit Begründung (Human-in-the-Loop). Mängel laufen in sieben Stufen bis zur Nachprüfung, Angebote über der Freigabegrenze gibt die Bereichsleitung frei |
 | 4 · Eskalation & Ampel | Ampel je Termin (grün = nachgewiesen, gelb = **jetzt beauftragen**: Vorwarnzeit läuft, noch nicht vergeben, rot = überfällig), Vorwarnzeit standardmäßig 9 Monate, Nachweisquote je Objekt, Eskalationsliste, Vorschau der nächsten 3/6/9/12 Monate, **Northstar**: automatisch zugeordnete Nachweise pro Woche |
-| 5 · Rollen & Berichte (v2) | Eigene Cockpits für **Niederlassungs-, Bereichs- und Objektleitung** mit Zugriffsschutz je Ebene; Monatsbericht und Anlagenblatt als Druckansicht; E-Mail-Erinnerungen (optional per SMTP) |
+| 5 · Rollen & Berichte (v2) | **Drei Subdomains mit eigener Anmeldung** für Objekt-, Bereichs- und Niederlassungsleitung, Zugriffsschutz je Ebene; Rückblick (Monat, Quartal, Jahr), Ausblick und Anlagenblatt als Druckansicht; E-Mail-Erinnerungen (optional per SMTP) |
 
 Bewusst **nicht** enthalten: Beschaffungsstrecke, Auftraggeber-Lesezugang, ERP-/CAFM-Schnittstellen, Mail-Inbox (IMAP).
 
@@ -42,39 +42,56 @@ copy .env.example .env      # macOS/Linux: cp .env.example .env
 docker compose up -d --build
 ```
 
-PROOFM ist als Website gebaut (noch lokal). Mit diesen Testanmeldedaten meldet man sich als unsere Hauptpersona Martin Schneider an. Er betreut mehrere Gebäude mit hunderten Wartungspflichten (im PoC 2, insgesamt gibt es 17 Objekte in 3 Bereichen). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen als PDF per Mail (das eben noch nicht). Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
+PROOFM ist als Website gebaut (noch lokal). Mit diesen Testanmeldedaten meldet man sich als unsere Hauptpersona Martin Schneider an. Er ist Objektleiter und betreut genau ein großes Objekt (insgesamt gibt es 17 Objekte in 3 Bereichen, jedes mit eigener Objektleitung). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen als PDF per Mail (das eben noch nicht). Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
 
 PROOFM schließt genau diese Lücke: Soll (LV) und Ist (Protokoll) werden automatisch verbunden.
-→ **http://localhost:8080** · Login: `objektleiter@proofm.de` / `proofm2026` (aus der `.env`)
+
+### Logins
+
+Jede Ebene hat eine eigene Subdomain und ein eigenes Konto, das nur dort gilt:
+
+| Ebene | Adresse | E-Mail | Passwort | Person | Sieht |
+|---|---|---|---|---|---|
+| Objektleitung | **http://objekt.localhost:8080** | `objektleiter@proofm.de` | `proofm2026` | Martin Schneider | Bürohaus Mainzer Landstraße |
+| Bereichsleitung | **http://bereich.localhost:8080** | `bereichsleiter@proofm.de` | `proofm2026` | Claudia Berger | Bereich Frankfurt (6 Objekte) |
+| Niederlassungsleitung | **http://niederlassung.localhost:8080** | `niederlassungsleiter@proofm.de` | `proofm2026` | Thomas Reuter | Niederlassung Rhein-Main (3 Bereiche, 17 Objekte) |
+
+Externe Firmen brauchen kein Login: Ihre Upload-Seite öffnet sich über den Link unter Nachweise › Upload-Seite für Betriebe.
+Die Werte kommen beim ersten Start aus der `.env` (`DEMO_EMAIL`, `DEMO_EMAIL_BEREICH`, `DEMO_EMAIL_NIEDERLASSUNG`, `DEMO_PASSWORT`).
+Wer sie dort ändert, muss die Datenbank danach zurücksetzen.
+
+`*.localhost` funktioniert in Chrome, Edge und Firefox ohne weitere Einrichtung. `http://localhost:8080` zeigt nur den Wegweiser zu
+den drei Anmeldungen. Auf einem Server braucht es DNS-Einträge für die drei Subdomains, eine reine IP-Adresse reicht nicht.
 
 Beim ersten Start werden automatisch 17 erfundene Demo-Objekte in den Bereichen Frankfurt, Wiesbaden und Darmstadt mit
-Historie, Mängeln und zwei Prüffällen (Fechenheim, Niederrad) angelegt. Als Objektleitung sieht Martin Schneider das Bürohaus Mainzer Landstraße
-und das Einkaufszentrum Westpark. Einige Termine sind bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
+Historie, Mängeln und zwei Prüffällen (Fechenheim, Niederrad) angelegt. Als Objektleitung sieht Martin Schneider nur das Bürohaus Mainzer Landstraße. Einige Termine sind bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
 Alle Daten sind relativ zum Tag des ersten Starts.
 
 Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`
 
 > **Update auf v2 (Schema v3):** Eine ältere Datenbank wird beim Start mit einer Meldung abgelehnt, weil es keine
 > Migrationen gibt. Einmal zurücksetzen (`docker compose down -v`, lokal den Ordner `backend/data` löschen), danach
-> legt der Start Demo-Benutzer und Demo-Daten neu an. Auch neue Demo-Daten erscheinen erst nach dem Zurücksetzen.
+> legt der Start Demo-Benutzer und Demo-Daten neu an. Auch neue Demo-Daten und die drei Demo-Konten erscheinen erst nach dem Zurücksetzen.
 
 ## Demo-Ablauf (ca. 5 Minuten)
 
 Die Beispieldateien liegen in `BeispielProtokolle/`. Neu erzeugen mit `npm run samples`. Die Protokolldaten passen sich dabei
 dem heutigen Datum an.
 
+Start als Objektleitung auf http://objekt.localhost:8080.
+
 1. **Übersicht**: Nachweisquote, überfällige Termine, Termine der nächsten 12 Monate, Northstar-Chart.
-2. **Nachweise › Eingang** → Objekt „Bürohaus Mainzer Landstraße“ → alle `BeispielProtokolle/protokoll-*` hochladen:
+2. **Nachweise › Eingang** → alle `BeispielProtokolle/protokoll-*` hochladen:
    - `protokoll-aufzug.pdf` → **automatisch** Pos. 1.1 zugeordnet, die Ampel springt auf grün (*Aha-Moment*)
    - `protokoll-bma-maengel.pdf` → automatisch Pos. 2.1 zugeordnet **und 2 Mängel** als Folgeaufgaben angelegt
    - `protokoll-rlt-mehrdeutig.txt` → passt auf RLT Nord **und** Süd → **Prüffall** mit Begründung je Vorschlag, per Klick bestätigen
    - `protokoll-rlt-equipment.txt` → nennt die Equipment-Nr. der RLT Nord → **automatisch** zugeordnet, ohne Positionsnummer
    - `protokoll-unbekannt.txt` → keine passende Pflicht → Prüffall ohne Vorschlag
-3. **Objekt anlegen** → `samples/lv-beispiel.xlsx` (oder `.csv`/`.pdf`) einlesen → Vorschau → übernehmen → Anlagen und Termine (die nächsten 24 Monate) werden automatisch erstellt.
+3. **Anlagen › LV einlesen** → `samples/lv-beispiel.xlsx` (oder `.csv`/`.pdf`) einlesen → Vorschau → übernehmen → Anlagen und Termine (die nächsten 24 Monate) werden automatisch erstellt.
 4. **Anlagen › Leistungen und Vergabe**: intern/extern umstellen, Nachunternehmer zuweisen.
 5. **Mängel**: einen der beiden BMA-Mängel durch die Stufen führen. Mit einer Angebotssumme über 5.000 € wartet er auf die Freigabe der Bereichsleitung.
-6. **Ansicht als › Bereich**: Cockpit, Objekte nach Handlungsbedarf, unter „Entscheidungen“ das Angebot freigeben. **Ansicht als › Niederlassung**: Quote je Bereich, Gewerke-Matrix, Pünktlichkeit der Nachunternehmer.
-7. **Berichte › Monatsbericht** → „Als PDF speichern“.
+6. **bereich.localhost:8080**: Übersicht, **Objekte** im Vergleich (auch anlegen und einer Objektleitung zuweisen), unter **Entscheidungen** das Angebot freigeben oder die Objektleitung erinnern. Termine, Mängel und Berichte zeigen Summen je Objekt. Hochladen und bearbeiten kann nur die Objektleitung. **niederlassung.localhost:8080**: Summen je Bereich (Übersicht, **Bereiche** im Vergleich, Termine, Mängel, Berichte). Oben auf jeder Seite einen Bereich wählen: Dann gelten alle Zahlen für ihn, aufgeteilt nach seinen Objekten, und die Wahl bleibt beim Wechsel des Reiters. Die Niederlassung sieht nur zu und setzt Ziele; freigeben, erinnern und Objekte zuweisen macht die Bereichsleitung.
+7. **Berichte › Rückblick** für Monat, Quartal oder Jahr und **Ausblick**, z. B. auf das nächste Quartal → „Als PDF speichern“.
 8. **Upload-Seite für Betriebe** (Nachweise) → ein Protokoll ohne Login hochladen (z. B. im Inkognito-Fenster): Eingangsnummer und Check der Pflichtangaben. Geplant ist auch eine Schnittstelle, sodass man die Protokolle hier automatisch hochladen kann.
 
 
@@ -143,15 +160,16 @@ Integration Prototyp/
 | `SESSION_SECRET` | ✓ | Geheimnis für Session-Cookies |
 | `DB_PATH` | ✓ | SQLite-Datei (Container: `/app/data/proofm.db`) |
 | `UPLOAD_DIR` | ✓ | Ablage für LVs/Protokolle (Container: `/app/data/uploads`) |
-| `DEMO_EMAIL` / `DEMO_PASSWORT` | ✓ | Demo-Zugang mit allen drei Rollen, wird beim ersten Start angelegt |
+| `DEMO_EMAIL` / `DEMO_PASSWORT` | ✓ | Demo-Konto der Objektleitung, wird beim ersten Start angelegt |
+| `DEMO_EMAIL_BEREICH` / `DEMO_EMAIL_NIEDERLASSUNG` | – | Demo-Konten der Leitung, gleiches Passwort (Standard: siehe Tabelle oben) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_VON` | – | E-Mail-Erinnerungen; ohne `SMTP_HOST` stehen sie nur im Log |
-| `BASIS_URL` | – | Öffentliche Adresse für Links in E-Mails (Standard `http://localhost:8080`) |
+| `BASIS_URL` | – | Öffentliche Adresse ohne Subdomain für Links in E-Mails (Standard `http://localhost:8080`) |
 
 ### API (Auszug)
 
 | Methode | Route | Zweck |
 |---|---|---|
-| POST | `/api/login` · `/api/logout` | Session |
+| POST | `/api/login` · `/api/logout` | Session; die Subdomain legt die Rolle fest |
 | GET | `/api/dashboard` | Objekte + Score, Eskalationen, Northstar |
 | GET/POST | `/api/objekte` · `/api/objekte/:id` | Objekte, Detail mit Anlagen, Positionen + Terminen |
 | GET | `/api/vorschau?monate=6&objektId=1` | Anstehende Wartungen und SV-Prüfungen je Monat (3, 6, 9, 12 Monate) |
@@ -162,15 +180,16 @@ Integration Prototyp/
 | GET | `/api/protokolle?zuordnung=pruefen` | Prüffälle |
 | POST | `/api/protokolle/:id/bestaetigen` · `/aufheben` | Human-in-the-Loop |
 | GET/PATCH | `/api/maengel` · `/api/maengel/:id` | Mängel, Statuswechsel nur entlang der Kette |
-| POST | `/api/maengel/:id/freigeben` | Angebot über der Freigabegrenze freigeben (nur Leitung) |
-| POST | `/api/ansicht` | „Ansicht als“: eigene Rolle wechseln |
+| POST | `/api/maengel/:id/freigeben` | Angebot über der Freigabegrenze freigeben (nur Bereichsleitung) |
+| GET | `/api/objektblatt/:id` | Ein Objekt in Kennzahlen (nur Leitung) |
+| GET/POST | `/api/objektleitungen` · PUT `/api/objekte/:id/objektleitung` | Konto für eine Objektleitung anlegen, Objekt zuweisen (nur Bereichsleitung) |
 | GET | `/api/cockpit?einheitId=2` · `/api/kennzahlen/verlauf` · `/api/kennzahlen/gewerke` | Cockpits der Leitung |
-| GET | `/api/berichte/monat?objektId=1&monat=2026-11` | Monatsbericht |
+| GET | `/api/berichte/rueckblick?objektId=1&zeitraum=2026-11` · `/api/berichte/ausblick?objektId=1&zeitraum=2027-q1` | Berichte für Monat, Quartal (`2026-q4`) oder Jahr (`2026`), mit `einheitId` statt `objektId` über alle Objekte |
 | GET/POST | `/api/portal/:token` · `/api/portal/:token/upload` | Nachunternehmer-Portal (ohne Login) |
 
 ## Bekannte Grenzen des Prototyps
 
-- Ein Demo-Benutzer mit drei Rollen; die übrigen Objektleitungen sind erfunden und können sich nicht anmelden. Weitere Benutzer und Rollen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
+- Drei Demo-Konten, je Ebene eines; die übrigen Objektleitungen sind erfunden und können sich nicht anmelden. Die Bereichsleitung kann weitere Objektleitungen anlegen. Konten für die Leitung, Passwort ändern und Konten löschen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
 - Termine reichen 24 Monate ab Planstart; liegt die nächste Frist dahinter (z. B. SV-Prüfung alle 36 Monate), wird sie trotzdem angelegt.
 - Der Upload-Link gilt je Objekt, nicht je Firma.
 - Eine Unterschrift als Bild im PDF erkennt die Textsuche nicht. PROOFM meldet dann „nicht gefunden“, lehnt den Bericht aber nicht ab.

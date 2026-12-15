@@ -39,7 +39,7 @@ test("Nur Unvergebenes in der Vorwarnzeit, und jede Erinnerung genau einmal", ()
   const mails = faelligeMails(anna, HEUTE);
   assert.deepEqual(mails.map((m) => m.merken[0].art), ["gelb", "wochenliste"]);
   assert.deepEqual(mails[0].merken, [{ art: "gelb", terminId: gelb }]);
-  assert.match(mails[0].text, /\/nl\/b\/o\/anlagen\/aufzug/);
+  assert.match(mails[0].text, /:\/\/objekt\.[^/]+\/nl\/b\/o\/anlagen\/aufzug/);
   merke(mails);
   assert.deepEqual(faelligeMails(anna, HEUTE), []);
   assert.deepEqual(faelligeMails(anna, "2026-12-21").map((m) => m.merken[0].art), ["wochenliste"]);

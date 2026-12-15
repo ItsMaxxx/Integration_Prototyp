@@ -5,9 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    // Gleiche Rolle wie nginx im Container: /api ans Backend weiterreichen
+    // Gleiche Rolle wie nginx im Container: /api ans Backend weiterreichen.
+    // changeOrigin: false behält den Host, denn die Subdomain (objekt.localhost:5173) legt die Rolle fest.
     proxy: {
-      '/api': 'http://localhost:3000'
+      '/api': { target: 'http://localhost:3000', changeOrigin: false }
     }
   }
 })

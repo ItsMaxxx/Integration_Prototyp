@@ -8,6 +8,7 @@
   padding: 14mm 15mm;
   font-size: 0.92rem;
   line-height: 1.45;
+  overflow-x: auto;
 }
 .blatt h2 { font-size: 1.35rem; margin: 0.15rem 0; }
 .blatt h3 { font-size: 1rem; margin: 1.6rem 0 0.4rem; }
@@ -17,6 +18,8 @@
 .blatt__leise { color: #526472; font-size: 0.85rem; }
 .blatt__fehlt { color: #b3261e; font-weight: 600; }
 .blatt__nummer { white-space: nowrap; }
+.blatt__summen td:first-child { white-space: nowrap; }
+.blatt__summen th:not(:first-child), .blatt__summen td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .blatt table { font-size: 0.88rem; }
 .blatt th { color: #526472; border-bottom: 1px solid #9aa8b3; padding: 0.35rem 0.5rem 0.35rem 0; }
 .blatt td { border-bottom: 1px solid #dde4e9; padding: 0.4rem 0.5rem 0.4rem 0; }
@@ -39,7 +42,7 @@
   body::before, body::after, .kopf, .leiste, .footer, .nicht-drucken { display: none !important; }
   .rahmen__koerper { display: block; min-height: 0; }
   .rahmen__seite .seite, .seite { display: block; padding: 0; max-width: none; }
-  .blatt { max-width: none; padding: 0; border-radius: 0; }
+  .blatt { max-width: none; padding: 0; border-radius: 0; overflow: visible; }
   .blatt tr, .blatt__zahlen { break-inside: avoid; }
   .blatt h3 { break-after: avoid; }
 }

@@ -60,7 +60,6 @@
 }
 .kopf__rechts { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .kopf__ebene .kopf__rechts { gap: 0.4rem 0.8rem; }
-.kopf__ansicht .segment { min-height: 32px; padding: 0 0.6rem; font-size: 0.82rem; }
 .kopf__user { color: var(--text-leise); font-size: 0.9rem; }
 
 .zahl {
@@ -93,10 +92,9 @@
 .krumen__teil { display: inline-flex; align-items: center; gap: 0.35rem; }
 .krumen__trenner { color: #4a6378; }
 .krumen__aktuell { color: var(--text); font-weight: 600; }
-.krumen__gesperrt { color: var(--grau); cursor: default; }
 
 .rahmen__koerper { display: flex; flex-wrap: wrap; min-height: calc(100vh - 160px); }
-.rahmen__seite { flex: 999 1 560px; min-width: 0; }
+.rahmen__seite { flex: 999 1 560px; min-width: 0; overflow-x: clip; }
 .rahmen__seite .seite { margin: 0; }
 
 .leiste {

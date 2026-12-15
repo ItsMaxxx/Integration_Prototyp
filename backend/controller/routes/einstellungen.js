@@ -14,7 +14,7 @@ const router = express.Router();
 router.get("/api/einstellungen", requireAuth, (req, res) => {
   res.json({
     success: true,
-    einstellungen: einstellungenModel.lesen(req.session.user.id, `${einstellungenModel.heimFuer(req.session.user)}/uebersicht`),
+    einstellungen: einstellungenModel.einstellungenFuer(req.session.user),
     benachrichtigungen: einstellungenModel.BENACHRICHTIGUNGEN,
     mailAktiv: mail.istAktiv(),
   });
@@ -22,7 +22,8 @@ router.get("/api/einstellungen", requireAuth, (req, res) => {
 
 router.put("/api/einstellungen", requireAuth, (req, res) => {
   const result = einstellungenModel.speichern(req.session.user.id, req.body || {});
-  res.status(result.success ? 200 : 400).json(result);
+  if (!result.success) return res.status(400).json(result);
+  res.json({ success: true, einstellungen: einstellungenModel.einstellungenFuer(req.session.user) });
 });
 
 // API-Endpunkt: Was würde eine andere Vorwarnzeit bewirken? (Vorschau vor dem Speichern)

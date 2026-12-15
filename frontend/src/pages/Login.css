@@ -39,3 +39,18 @@
   color: #062016;
   font-size: 1rem;
 }
+
+.login__ebene { margin: 0; font-size: 1.15rem; }
+
+/* Adresse ohne Ebene: Wahl der Anmeldung */
+.wegweiser { display: flex; flex-direction: column; gap: 0.6rem; }
+.wegweiser__ebene {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--karte-rand);
+  border-radius: 8px;
+  color: var(--text);
+}
+.wegweiser__ebene:hover, .wegweiser__ebene:focus-visible { border-color: var(--akzent); text-decoration: none; }

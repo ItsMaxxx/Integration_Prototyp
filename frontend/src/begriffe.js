@@ -48,6 +48,9 @@ export const BEGRIFFE = {
   },
 }
 
+// Die drei Oberflächen (Subdomains) und ihre Rollen
+export const ROLLE = { objekt: 'Objektleitung', bereich: 'Bereichsleitung', niederlassung: 'Niederlassungsleitung' }
+
 // Stand eines Objekts in den Cockpits (Regel in backend/controller/lib/kennzahlen.js)
 export const STAND = {
   eingreifen: ['chip--rot', '✕ eingreifen'],

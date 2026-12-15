@@ -5,6 +5,7 @@
 
 export const GESPERRTE_SLUGS = [
   "uebersicht", "termine", "nachweise", "maengel", "anlagen", "berichte", "nachunternehmer",
+  "objekte", "entscheidungen",
   "einstellungen", "meine-objekte", "upload", "login", "api", "neu",
 ];
 

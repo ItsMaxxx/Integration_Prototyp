@@ -4,9 +4,10 @@ import * as db from "./database.js";
 
 // Die Firmen gelten für das ganze Unternehmen, jede Ebene sieht aber nur die Kontakte ihrer eigenen Objekte.
 //   eigene   Leistungen der Firma in den sichtbaren Objekten
-//   gesamt   Leistungen in allen Objekten; 0 = neu angelegt, noch nirgends beauftragt
+//   gesamt   Leistungen in allen Objekten
+//   einsatz_eigene / einsatz_gesamt   dasselbe plus Zugangscodes der Upload-Seite; einsatz_gesamt 0 = neu angelegt
 
-const istSichtbar = (n) => n.eigene > 0 || n.gesamt === 0;
+const istSichtbar = (n) => n.einsatz_eigene > 0 || n.einsatz_gesamt === 0;
 
 // Vergeben (an eine Leistung, als Zugangscode) lässt sich nur eine Firma, deren Kontakte die Person ohnehin sieht.
 // Sonst würde eine fremde Firma durch die Zuweisung zur „eigenen“, und ihre Kontakte und Konditionen lägen offen.
@@ -17,8 +18,10 @@ export const darfZuweisen = (id, objektIds) => {
 
 // Alle Firmen, weil jede bei der Vergabe wählbar ist; von fremden nur der Name
 export const liste = (objektIds) =>
-  db.getNachunternehmerMitEinsatz(objektIds).map(({ gesamt, eigene, ...n }) =>
-    istSichtbar({ gesamt, eigene }) ? { ...n, kontakt: true, leistungen: eigene, auchAnderswo: gesamt > eigene } : { id: n.id, firma: n.firma, kontakt: false },
+  db.getNachunternehmerMitEinsatz(objektIds).map(({ gesamt, eigene, zugaenge_gesamt, zugaenge_eigene, einsatz_gesamt, einsatz_eigene, ...n }) =>
+    istSichtbar({ einsatz_gesamt, einsatz_eigene })
+      ? { ...n, kontakt: true, leistungen: eigene, auchAnderswo: einsatz_gesamt > einsatz_eigene }
+      : { id: n.id, firma: n.firma, kontakt: false },
   );
 
 // null = darf bearbeitet werden, sonst die Absage
@@ -54,13 +57,13 @@ export function aendern(id, eingabe, objektIds) {
   return { success: true };
 }
 
-// Beim Löschen verlieren alle Leistungen der Firma ihre Vergabe, auch die in fremden Objekten. Deshalb geht es nur,
-// solange sie dort nicht beauftragt ist.
+// Beim Löschen verlieren alle Leistungen der Firma ihre Vergabe und alle Zugangscodes ihre Gültigkeit, auch in fremden
+// Objekten. Deshalb geht es nur, solange sie dort weder beauftragt ist noch einen Code hat.
 export function loeschen(id, objektIds) {
   const absage = sperre(id, objektIds);
   if (absage) return absage;
-  const { gesamt, eigene } = db.getNachunternehmerMitEinsatz(objektIds).find((n) => n.id === id);
-  if (gesamt > eigene) return { success: false, status: 409, message: "Diese Firma arbeitet auch in anderen Objekten und lässt sich deshalb nicht löschen." };
+  const { einsatz_gesamt, einsatz_eigene } = db.getNachunternehmerMitEinsatz(objektIds).find((n) => n.id === id);
+  if (einsatz_gesamt > einsatz_eigene) return { success: false, status: 409, message: "Diese Firma arbeitet auch in anderen Objekten und lässt sich deshalb nicht löschen." };
   db.deleteNachunternehmer(id);
   return { success: true };
 }

@@ -44,8 +44,8 @@ test("Falsche, leere und zu kurze Codes werden abgewiesen", () => {
 });
 
 test("Erneuern macht den alten Code ungültig, Sperren den aktuellen", () => {
-  const alt = portal.vergib(o2, elektro, null).code;
-  const neu = portal.vergib(o2, elektro, null).code;
+  const alt = portal.vergib(o2, elektro, null, [o1, o2]).code;
+  const neu = portal.vergib(o2, elektro, null, [o1, o2]).code;
   assert.equal(portal.pruefe(o2, alt), null);
   assert.equal(portal.pruefe(o2, neu).firma, "Elektro GmbH");
   assert.equal(portal.sperre(o2, elektro).success, true);
@@ -54,7 +54,7 @@ test("Erneuern macht den alten Code ungültig, Sperren den aktuellen", () => {
   const zugang = portal.liste(o2).find((z) => z.nachunternehmer_id === Number(elektro));
   assert.ok(zugang.gesperrt_am);
   // Erneuern hebt die Sperre auf
-  const wieder = portal.vergib(o2, elektro, null).code;
+  const wieder = portal.vergib(o2, elektro, null, [o1, o2]).code;
   assert.equal(portal.pruefe(o2, wieder).firma, "Elektro GmbH");
 });
 

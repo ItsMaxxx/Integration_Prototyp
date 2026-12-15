@@ -173,3 +173,29 @@ test("Angebotssumme: jede Änderung steht im Verlauf, unsinnige Werte werden abg
   for (const frist of ["2026-02-31", ["2026-01-01"], "31.01.2026"]) assert.equal(mangelModel.aendere(id, { frist }, benutzer).success, false, String(frist));
   assert.equal(mangelModel.aendere(id, { frist: "2026-02-28" }, benutzer).success, true);
 });
+
+test("Eine Firma, die nur einen Zugangscode in einem fremden Objekt hat, ist dort nicht änderbar", () => {
+  const nurCode = Number(q.insertNachunternehmer({ firma: "Nur Code GmbH", email: "kontakt@code.example" }));
+  assert.equal(nachunternehmerModel.darfZuweisen(nurCode, [o2]), true, "vor dem Code: neu, also wählbar");
+  assert.equal(portal.vergib(o2, nurCode, null, [o2]).success, true);
+  // Für Objekt 1 ist sie jetzt fremd: kein Kontakt, keine Zuweisung, kein Ändern oder Löschen
+  assert.equal(nachunternehmerModel.liste([o1]).find((n) => n.id === nurCode).kontakt, false);
+  assert.equal(nachunternehmerModel.darfZuweisen(nurCode, [o1]), false);
+  assert.equal(nachunternehmerModel.aendern(nurCode, { firma: "Übernommen" }, [o1]).status, 403);
+  assert.equal(nachunternehmerModel.loeschen(nurCode, [o1]).status, 403);
+  // Für Objekt 2 bleibt sie sichtbar; Leistungen zählen nur Leistungen, nicht Codes
+  const eigen = nachunternehmerModel.liste([o2]).find((n) => n.id === nurCode);
+  assert.equal(eigen.kontakt, true);
+  assert.equal(eigen.leistungen, 0);
+  assert.equal(eigen.auchAnderswo, false);
+});
+
+test("Nachreichen gilt nach der Firmen-ID, nicht nach dem Namen", async () => {
+  const zwilling = Number(q.insertNachunternehmer({ firma: "Aufzug AG" }));
+  const r = await protokollModel.verarbeite({ objektId: o1, datei: bericht("Wartung"), quelle: "portal", absender: "Aufzug AG", nachunternehmerId: aufzugFirma });
+  assert.equal(q.getPortalEinsender(r.protokoll.id), aufzugFirma);
+  assert.notEqual(q.getPortalEinsender(r.protokoll.id), zwilling);
+  const intern = await protokollModel.verarbeite({ objektId: o1, datei: bericht("Wartung"), quelle: "intern" });
+  assert.equal(q.getPortalEinsender(intern.protokoll.id), null);
+  for (const p of [r, intern]) q.deleteProtokoll(p.protokoll.id);
+});

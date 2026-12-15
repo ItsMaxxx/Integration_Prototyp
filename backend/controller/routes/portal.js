@@ -49,7 +49,8 @@ function mitZugang(req, res, next) {
 // falsche Nummer keine Datei auf dem Server hinterlässt.
 function eigenerBericht(req, res, next) {
   const protokoll = db.getPortalProtokoll(req.objekt.id, req.params.nummer);
-  if (!protokoll || protokoll.absender !== req.zugang.firma) {
+  // Nach der Firmen-ID, nicht nach dem Namen; Berichte ohne Eintrag (vor den Zugangscodes) sind nicht nachreichbar
+  if (!protokoll || db.getPortalEinsender(protokoll.id) !== req.zugang.nachunternehmerId) {
     return res.status(404).json({ success: false, message: "Zu dieser Eingangsnummer gibt es keinen Bericht Ihrer Firma." });
   }
   req.protokoll = protokoll;

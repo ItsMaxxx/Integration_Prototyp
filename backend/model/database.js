@@ -293,15 +293,20 @@ export const getAlleNachunternehmer = () =>
   db.prepare(`SELECT id, firma, ansprechpartner, email, telefon, konditionen FROM nachunternehmer ORDER BY firma`).all();
 
 // Firmen mit der Zahl ihrer Leistungen in den übergebenen Objekten (eigene) und insgesamt (gesamt)
+// gesamt/eigene: Leistungen der Firma (alle bzw. in den sichtbaren Objekten). einsatz_*: dazu ihre Zugangscodes zur
+// Upload-Seite; eine Firma, die nur einen Code in einem fremden Objekt hat, gilt damit nicht als „neu“.
 export const getNachunternehmerMitEinsatz = (objektIds) =>
   db
     .prepare(
-      `SELECT n.id, n.firma, n.ansprechpartner, n.email, n.telefon, n.konditionen, COUNT(p.id) AS gesamt,
-              COALESCE(SUM(${nurObjekte("p.objekt_id", objektIds)}), 0) AS eigene
-       FROM nachunternehmer n LEFT JOIN positionen p ON p.nachunternehmer_id = n.id
-       GROUP BY n.id ORDER BY n.firma`,
+      `SELECT n.id, n.firma, n.ansprechpartner, n.email, n.telefon, n.konditionen,
+              (SELECT COUNT(*) FROM positionen p WHERE p.nachunternehmer_id = n.id) AS gesamt,
+              (SELECT COUNT(*) FROM positionen p WHERE p.nachunternehmer_id = n.id AND ${nurObjekte("p.objekt_id", objektIds)}) AS eigene,
+              (SELECT COUNT(*) FROM portal_zugaenge z WHERE z.nachunternehmer_id = n.id) AS zugaenge_gesamt,
+              (SELECT COUNT(*) FROM portal_zugaenge z WHERE z.nachunternehmer_id = n.id AND ${nurObjekte("z.objekt_id", objektIds)}) AS zugaenge_eigene
+       FROM nachunternehmer n ORDER BY n.firma`,
     )
-    .all(...idParameter(objektIds));
+    .all(...idParameter(objektIds), ...idParameter(objektIds))
+    .map((n) => ({ ...n, einsatz_gesamt: n.gesamt + n.zugaenge_gesamt, einsatz_eigene: n.eigene + n.zugaenge_eigene }));
 
 export const insertNachunternehmer = ({ firma, ansprechpartner, email, telefon, konditionen }) =>
   db
@@ -506,6 +511,13 @@ export const updatePflichtangaben = (id, pflichtangaben) =>
   db.prepare(`UPDATE protokolle SET pflichtangaben = ? WHERE id = ?`).run(JSON.stringify(pflichtangaben), id).changes;
 
 // Upload-Seite: ein früherer Upload desselben Objekts, zu dem eine Seite nachgereicht wird
+// Welche Firma einen Bericht über die Upload-Seite geschickt hat (nach ID, nicht nach Namen: Namen sind nicht eindeutig)
+export const insertPortalEingang = (protokollId, nachunternehmerId) =>
+  db.prepare(`INSERT INTO portal_eingaenge (protokoll_id, nachunternehmer_id) VALUES (?, ?)`).run(protokollId, nachunternehmerId);
+
+export const getPortalEinsender = (protokollId) =>
+  db.prepare(`SELECT nachunternehmer_id FROM portal_eingaenge WHERE protokoll_id = ?`).get(protokollId)?.nachunternehmer_id ?? null;
+
 export const getPortalProtokoll = (objektId, nummer) =>
   db.prepare(`SELECT * FROM protokolle WHERE objekt_id = ? AND nummer = ? AND quelle = 'portal'`).get(objektId, nummer);
 

@@ -30,6 +30,7 @@ export async function verarbeite({ objektId, datei, quelle, absender, nachuntern
       quelle,
       absender,
     });
+    if (quelle === "portal" && nachunternehmerId) db.insertPortalEingang(protokollId, nachunternehmerId);
 
     const offen = db.getOffeneTermineByObjekt(objektId);
     const analyse = analysiereText(text);

@@ -159,6 +159,12 @@ CREATE TABLE IF NOT EXISTS portal_zugaenge (
     UNIQUE (objekt_id, nachunternehmer_id)
 );
 
+-- Absender eines Berichts der Upload-Seite: die Firma, deren Zugangscode geprüft wurde. Nachreichen darf nur sie.
+CREATE TABLE IF NOT EXISTS portal_eingaenge (
+    protokoll_id       INTEGER PRIMARY KEY REFERENCES protokolle(id) ON DELETE CASCADE,
+    nachunternehmer_id INTEGER NOT NULL REFERENCES nachunternehmer(id) ON DELETE CASCADE
+);
+
 -- Nachgereichte Seiten zu einem Bericht, z. B. die unterschriebene letzte Seite
 CREATE TABLE IF NOT EXISTS protokoll_anhaenge (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,

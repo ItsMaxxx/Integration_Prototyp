@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { baueAdresse, mitSicht } from '../lib/adresse'
 import { BEGRIFFE, STAND, standRegel } from '../begriffe'
-import { ALTER, Balkenliste, BILANZ, Bullet, Monatssaeulen, Sparkline } from '../components/Diagramme'
+import { ALTER, Balkenliste, BILANZ, bilanzSatz, Bullet, Monatssaeulen, Sparkline } from '../components/Diagramme'
 import Kennzahl from '../components/Kennzahl'
 import { Bereichsfilter, Kopf, mehrzahl, nachBereich, ohneCent, quoteFarbe, quoteText, trend, useFilter } from '../components/Leitung'
 import Quotenverlauf from '../components/Quotenverlauf'
@@ -223,14 +223,6 @@ function Verlauf({ kontext, daten }) {
       )}
     </>
   )
-}
-
-// Kernaussage der Monatsbilanz in einem Satz
-function bilanzSatz(bilanz) {
-  const s = bilanz.reduce((a, m) => ({ f: a.f + m.fristgerecht, v: a.v + m.verspaetet, x: a.x + m.fehlt }), { f: 0, v: 0, x: 0 })
-  const gesamt = s.f + s.v + s.x
-  if (gesamt === 0) return 'Im Zeitraum war nichts fällig.'
-  return `Von ${gesamt} fälligen Terminen wurden ${Math.round((s.f / gesamt) * 100)} % fristgerecht nachgewiesen, ${s.v} verspätet; ${s.x} sind überfällig.`
 }
 
 // Eine Karte je Bereich, die schwächste Quote zuerst; „Bereich ansehen“ filtert die Übersicht auf ihn

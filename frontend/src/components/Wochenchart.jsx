@@ -1,44 +1,30 @@
-import { useState } from 'react'
-import '../pages/Dashboard.css'
+import { Monatssaeulen } from './Diagramme'
 
-// Ein-Serien-Balkendiagramm der letzten 8 Kalenderwochen (fehlende Wochen = 0)
-export default function Wochenchart({ wochen }) {
-  const [hover, setHover] = useState(null)
-  const daten = letzteWochen(8).map((w) => {
+// Eingegangene Berichte der letzten 8 Kalenderwochen: ohne Rückfrage zugeordnet und übrige (fehlende Wochen = 0).
+// Gleiche Säulenform wie die Monatsdiagramme, mit Tooltip, Tastatur und Tabellenansicht.
+const SEGMENTE = [
+  { schluessel: 'auto', name: 'Ohne Rückfrage zugeordnet', klasse: 'auto' },
+  { schluessel: 'rest', name: 'Von Hand zugeordnet oder zu prüfen', klasse: 'rest' },
+]
+
+export const wochenAus = (wochen) =>
+  letzteWochen(8).map((w) => {
     const eintrag = wochen.find((x) => x.woche === w.schluessel)
-    return { ...w, automatisch: eintrag?.automatisch || 0, gesamt: eintrag?.gesamt || 0 }
+    const auto = eintrag?.automatisch || 0
+    return { monat: w.schluessel, kw: w.kw, jahr: w.jahr, auto, rest: (eintrag?.gesamt || 0) - auto }
   })
-  const max = Math.max(1, ...daten.map((d) => d.automatisch))
 
+export default function Wochenchart({ wochen }) {
   return (
-    <div className="wochenchart" role="img" aria-label="Automatisch zugeordnete Nachweise je Kalenderwoche">
-      <div className="wochenchart__flaeche">
-        {daten.map((d, i) => (
-          <div
-            key={d.schluessel}
-            className="wochenchart__spalte"
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(null)}
-          >
-            {hover === i && (
-              <div className="wochenchart__tooltip">
-                <strong>Woche {d.kw}</strong>
-                <div>{d.automatisch} automatisch</div>
-                <div className="leise">{d.gesamt} Protokolle gesamt</div>
-              </div>
-            )}
-            {i === daten.length - 1 && <div className="wochenchart__wert">{d.automatisch}</div>}
-            <div
-              className="wochenchart__balken"
-              style={{ height: `${(d.automatisch / max) * 100}%` }}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="wochenchart__achse">
-        {daten.map((d) => <span key={d.schluessel}>W{d.kw}</span>)}
-      </div>
-    </div>
+    <Monatssaeulen
+      monate={wochen}
+      segmente={SEGMENTE}
+      kopf="Kalenderwoche"
+      titel={(w) => `Kalenderwoche ${w.kw}/${w.jahr}`}
+      achse={(w) => `KW ${w.kw}`}
+      spalte={{ titel: 'Ohne Rückfrage', wert: (w) => (w.auto + w.rest ? `${Math.round((w.auto / (w.auto + w.rest)) * 100)} %` : '–') }}
+      leer="In den letzten 8 Wochen ist kein Bericht eingegangen."
+    />
   )
 }
 
@@ -53,8 +39,7 @@ function letzteWochen(anzahl) {
     const wochentagJan1 = (jahresanfang.getDay() + 6) % 7
     const ersterMontag = (7 - wochentagJan1) % 7
     const woche = Math.floor((tagImJahr + 7 - ersterMontag) / 7)
-    ergebnis.push({ schluessel: `${d.getFullYear()}-W${String(woche).padStart(2, '0')}`, kw: woche })
+    ergebnis.push({ schluessel: `${d.getFullYear()}-W${String(woche).padStart(2, '0')}`, kw: woche, jahr: d.getFullYear() })
   }
   return ergebnis
 }
-

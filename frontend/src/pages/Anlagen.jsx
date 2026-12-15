@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, datum, euro, zyklusText } from '../api'
 import { baueAdresse } from '../lib/adresse'
+import { mehrzahl } from '../components/Leitung'
 import { ART, BEGRIFFE } from '../begriffe'
 import Ampel from '../components/Ampel'
 import InfoTipp from '../components/InfoTipp'
@@ -48,12 +49,15 @@ function useObjektDetails(kontext) {
 function Anlagenliste({ kontext }) {
   const [details] = useObjektDetails(kontext)
   if (!details) return <div className="laden">Lade Anlagen …</div>
+  const anzahlAnlagen = details.reduce((s, o) => s + o.anlagen.length, 0)
+  const anzahlPflichten = details.reduce((s, o) => s + o.positionen.length, 0)
   return (
     <div className="seite">
       {kontext.objekt && kontext.zaehler?.prueffaelle > 0 && <PrueffallBanner kontext={kontext} anzahl={kontext.zaehler.prueffaelle} />}
       <div className="seite__kopf">
         <div>
           <h1>Anlagen</h1>
+          <p className="leise">{mehrzahl(anzahlAnlagen, 'Anlage', 'Anlagen')} mit {mehrzahl(anzahlPflichten, 'Pflicht', 'Pflichten')}</p>
           <p className="untertitel">Eine Anlage bündelt ihre Pflichten: Wartung im Turnus und SV-Prüfung im Prüfintervall.</p>
         </div>
         {kontext.objekt && <Link className="btn" to={baueAdresse(kontext.basis, 'anlagen', 'lv-import')}>LV einlesen</Link>}

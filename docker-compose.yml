@@ -29,6 +29,8 @@ services:
       - APP_PORT=3000
       - DB_PATH=/app/data/proofm.db
       - UPLOAD_DIR=/app/data/uploads
+      # nginx steht davor; mit einem weiteren HTTPS-Proxy vor nginx auf 2 setzen
+      - TRUST_PROXY=1
     volumes:
       - proofm-data:/app/data
     networks:

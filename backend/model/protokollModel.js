@@ -7,19 +7,25 @@ import { analysiereText, ordneZu, findeMaengel, AUTO_SCHWELLE } from "../control
 import { ergaenze, pruefePflichtangaben } from "../controller/lib/pflichtangaben.js";
 import * as claude from "../controller/lib/claude.js";
 import { heuteIso } from "../controller/lib/plan.js";
+import { dateiTyp } from "../controller/lib/dateityp.js";
 import { planeFolgetermine } from "./planModel.js";
 
-// Nachweis-Engine: Protokoll speichern → lesen → zuordnen → ggf. Termin auf "nachgewiesen" setzen
-export async function verarbeite({ objektId, datei, quelle, absender }) {
+// Mehr Text braucht kein Bericht; die Grenze hält auch die Auswertung kurz, wenn jemand eine riesige Datei schickt
+export const MAX_TEXT = 200_000;
+const begrenzt = (text) => String(text || "").slice(0, MAX_TEXT);
+
+// Nachweis-Engine: Protokoll speichern → lesen → zuordnen → ggf. Termin auf "nachgewiesen" setzen.
+// nachunternehmerId: bei der Upload-Seite die Firma, deren Zugangscode geprüft wurde.
+export async function verarbeite({ objektId, datei, quelle, absender, nachunternehmerId = null }) {
   try {
     if (!db.getObjektById(objektId)) return { success: false, message: "Objekt nicht gefunden." };
 
-    const text = await extrahiereText(datei.path);
+    const text = begrenzt(await extrahiereText(datei.path));
     const protokollId = db.insertProtokoll({
       objektId,
       dateiname: datei.originalname,
       pfad: datei.path,
-      mimetype: datei.mimetype,
+      mimetype: dateiTyp(datei.path),
       text,
       quelle,
       absender,
@@ -44,6 +50,19 @@ export async function verarbeite({ objektId, datei, quelle, absender }) {
         maengel: ki.maengel,
         methode: "claude",
       };
+    }
+
+    // Eine Firma weist über die Upload-Seite nur ihre eigenen Leistungen automatisch nach. Passt ihr Bericht auf eine
+    // Leistung, die an eine andere Firma (oder intern) vergeben ist, entscheidet die Objektleitung im Prüffall.
+    if (quelle === "portal") {
+      const fremd = (terminId) => offen.find((t) => t.id === terminId)?.nachunternehmer_id !== nachunternehmerId;
+      ergebnis.vorschlaege = (ergebnis.vorschlaege || []).map((v) => {
+        if (!fremd(v.termin_id)) return v;
+        const vergeben = offen.find((t) => t.id === v.termin_id)?.nachunternehmer_firma;
+        const text = `Leistung ist ${vergeben ? `an ${vergeben}` : "an keine Firma"} vergeben, der Bericht kam von ${absender}`;
+        return { ...v, gruende: [...(v.gruende || []), { merkmal: "firma", text, punkte: 0, gegen: true }] };
+      });
+      if (ergebnis.zuordnung === "auto" && fremd(ergebnis.terminId)) ergebnis.zuordnung = "pruefen";
     }
 
     db.transaction(() => {
@@ -85,12 +104,12 @@ export async function verarbeite({ objektId, datei, quelle, absender }) {
 // Upload-Seite: fehlende Seite zu einem früheren Upload nachreichen. Der Bericht und seine Zuordnung bleiben unverändert.
 export async function reicheNach(protokoll, datei) {
   try {
-    const text = await extrahiereText(datei.path);
+    const text = begrenzt(await extrahiereText(datei.path));
     const neu = pruefePflichtangaben(text, { datum: analysiereText(text).datum });
     const { pflichtangaben } = mitJson(protokoll);
     const ergaenzt = pflichtangaben ? ergaenze(pflichtangaben, neu) : neu;
     db.transaction(() => {
-      db.insertAnhang({ protokollId: protokoll.id, dateiname: datei.originalname, pfad: datei.path, mimetype: datei.mimetype });
+      db.insertAnhang({ protokollId: protokoll.id, dateiname: datei.originalname, pfad: datei.path, mimetype: dateiTyp(datei.path) });
       db.updatePflichtangaben(protokoll.id, ergaenzt);
     });
     return { success: true, pflichtangaben: ergaenzt };

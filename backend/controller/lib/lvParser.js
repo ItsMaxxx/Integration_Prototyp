@@ -119,6 +119,12 @@ export function parseText(text) {
   return positionen;
 }
 
+// Ganze Monate von 1 bis 20 Jahre; alles andere (Text, 0, 1e20) gilt als nicht erkannt
+function gueltigerZyklus(wert) {
+  const monate = Number(wert);
+  return Number.isInteger(monate) && monate >= 1 && monate <= 240 ? monate : null;
+}
+
 // Gemeinsame Nachbearbeitung: Standardwerte, Gewerk und Art raten, Stichworte erzeugen
 export function vervollstaendige(p) {
   const position = {
@@ -128,8 +134,8 @@ export function vervollstaendige(p) {
     leistung: p.leistung ?? null,
     norm: p.norm ?? null,
     art: ARTEN.includes(p.art) ? p.art : erkenneArt(p.leistung, p.anlage),
-    zyklusMonate: p.zyklusMonate || 12,
-    zyklusErkannt: Boolean(p.zyklusMonate),
+    zyklusMonate: gueltigerZyklus(p.zyklusMonate) ?? 12,
+    zyklusErkannt: gueltigerZyklus(p.zyklusMonate) !== null,
     preis: p.preis ?? null,
     verantwortung: p.verantwortung === "extern" ? "extern" : "intern",
   };

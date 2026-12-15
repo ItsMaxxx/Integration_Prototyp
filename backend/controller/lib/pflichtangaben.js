@@ -4,13 +4,13 @@
 // Messungen das kalibrierte Messgerät. Es wird nur markiert, nie abgelehnt: Eine Unterschrift als Bild
 // im PDF findet die Textsuche nicht, „nicht gefunden“ heißt deshalb nicht „fehlt sicher“.
 
-const PRUEFER = /(?:^|\s)(?:prüfer|pruefer|techniker|monteur|sachverständiger|sachkundiger|geprüft von|durchgeführt von|ausgeführt von)(?:in)?\s*:\s*([^\n]+)/i;
+const PRUEFER = /(?:^|\s)(?:prüfer|pruefer|techniker|monteur|sachverständiger|sachkundiger|geprüft von|durchgeführt von|ausgeführt von)(?:in)?\s{0,10}:\s{0,10}([^\n]+)/i;
 // „Unterschrift: M. Weber“ oder „gez. M. Weber“; eine leere Linie („Unterschrift: ______“) zählt nicht
-const UNTERSCHRIFT = [/(?:unterschrift|unterzeichnet|signatur)[^:\n]*:\s*([^\n]+)/i, /\b(?:gez\.|elektronisch signiert(?: von)?)\s*:?\s*([^\n]+)/i];
-const MESSGERAET = /(?:messgerät|messgeraet|prüfgerät|pruefgeraet|messmittel)[^:\n]*:\s*([^\n]+)/i;
-const KALIBRIERUNG = /kalibrier\w*[^\n]*?(\d{1,2}[./]\d{2,4}|\d{4})/i;
+const UNTERSCHRIFT = [/(?:unterschrift|unterzeichnet|signatur)[^:\n]{0,40}:\s{0,10}([^\n]+)/i, /\b(?:gez\.|elektronisch signiert(?: von)?)\s{0,10}:?\s{0,10}([^\n]+)/i];
+const MESSGERAET = /(?:messgerät|messgeraet|prüfgerät|pruefgeraet|messmittel)[^:\n]{0,40}:\s{0,10}([^\n]+)/i;
+const KALIBRIERUNG = /kalibrier\w{0,20}[^\n]{0,80}?(\d{1,2}[./]\d{2,4}|\d{4})/i;
 // Nur wenn gemessen wurde, gehört das Messgerät in den Bericht
-const MIT_MESSUNG = /messwert|messprotokoll|messger|prüfger|isolationswiderstand|schleifenimpedanz|erdungswiderstand|schutzleiter|DGUV\s*(?:vorschrift|V)\s*3|VDE\s*010[05]|VDE\s*070[12]/i;
+const MIT_MESSUNG = /messwert|messprotokoll|messger|prüfger|isolationswiderstand|schleifenimpedanz|erdungswiderstand|schutzleiter|DGUV\s{0,3}(?:vorschrift|V)\s{0,3}3|VDE\s{0,3}010[05]|VDE\s{0,3}070[12]/i;
 
 // Text hinter einem Bezeichner, ohne Unterstriche, Punktlinien und angehängte Bezeichner in derselben Zeile
 function wertAus(text, muster) {

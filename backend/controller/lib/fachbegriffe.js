@@ -145,9 +145,9 @@ export function zyklusInMonate(wert) {
   for (const [re, monate] of tabelle) if (re.test(t)) return monate;
 
   // "6 Monate", "12 M", "24"
-  const monate = t.match(/(\d+)\s*(monate|monat|mon|m)\b/);
+  const monate = t.match(/(?<!\d)(\d{1,4})\s{0,3}(monate|monat|mon|m)\b/);
   if (monate) return parseInt(monate[1], 10);
-  const jahre = t.match(/(\d+)\s*(jahre|jahr|j)\b/);
+  const jahre = t.match(/(?<!\d)(\d{1,3})\s{0,3}(jahre|jahr|j)\b/);
   if (jahre) return parseInt(jahre[1], 10) * 12;
   if (/^\d+$/.test(t.trim())) return parseInt(t, 10);
   return null;

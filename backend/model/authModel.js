@@ -18,12 +18,19 @@ function pruefePasswort(passwort, gespeichert) {
   return crypto.timingSafeEqual(vergleich, Buffer.from(hash, "hex"));
 }
 
+// Für unbekannte E-Mail-Adressen wird gegen diesen Wert geprüft, damit die Antwort gleich lange dauert. Sonst verriete
+// die Antwortzeit, welche Adressen ein Konto haben.
+const ATTRAPPE = hashPasswort(crypto.randomUUID());
+
 // rolle: die Rolle der Oberfläche (lib/oberflaeche.js). Ein Konto ohne diese Rolle kommt dort nicht hinein.
 export function login(email, passwort, rolle) {
   try {
-    if (!email || !passwort) return { success: false, message: "E-Mail und Passwort angeben." };
-    const benutzer = db.getBenutzerByEmail(String(email).trim().toLowerCase());
-    if (!benutzer || !pruefePasswort(passwort, benutzer.passwort_hash)) {
+    if (typeof email !== "string" || typeof passwort !== "string" || !email || !passwort) {
+      return { success: false, message: "E-Mail und Passwort angeben." };
+    }
+    const benutzer = db.getBenutzerByEmail(email.trim().toLowerCase().slice(0, 200));
+    const passt = pruefePasswort(passwort.slice(0, 200), benutzer?.passwort_hash ?? ATTRAPPE);
+    if (!benutzer || !passt) {
       return { success: false, message: "E-Mail oder Passwort falsch." };
     }
     const passend = db.getRollen(benutzer.id).find((r) => r.rolle === rolle);

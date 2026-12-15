@@ -30,13 +30,17 @@ export function wechsleStatus(id, status, benutzer) {
   return { success: true, mangel: detail(id) };
 }
 
+const istDatum = (wert) =>
+  typeof wert === "string" && /^\d{4}-\d{2}-\d{2}$/.test(wert) && new Date(`${wert}T00:00:00Z`).toISOString().slice(0, 10) === wert;
+const euro = (betrag) => (betrag === null || betrag === undefined ? "ohne Betrag" : `${Number(betrag).toLocaleString("de-DE")} €`);
+
 // Verantwortliche Person, Frist, Einstufung und Angebotssumme pflegen
 export function aendere(id, eingabe, benutzer) {
   const mangel = db.getMangelById(id);
   const neu = { ...mangel };
   if (eingabe.verantwortlich !== undefined) neu.verantwortlich = String(eingabe.verantwortlich || "").trim().slice(0, 120) || null;
   if (eingabe.frist !== undefined) {
-    if (eingabe.frist && !/^\d{4}-\d{2}-\d{2}$/.test(eingabe.frist)) return { success: false, message: "Bitte ein gültiges Datum als Frist angeben." };
+    if (eingabe.frist && !istDatum(eingabe.frist)) return { success: false, message: "Bitte ein gültiges Datum als Frist angeben." };
     neu.frist = eingabe.frist || null;
   }
   if (eingabe.kategorie !== undefined) {
@@ -45,7 +49,9 @@ export function aendere(id, eingabe, benutzer) {
   }
   if (eingabe.angebotEur !== undefined) {
     const betrag = eingabe.angebotEur === null || eingabe.angebotEur === "" ? null : Number(eingabe.angebotEur);
-    if (betrag !== null && !(betrag >= 0)) return { success: false, message: "Die Angebotssumme muss eine Zahl ab 0 sein." };
+    if (betrag !== null && !(Number.isFinite(betrag) && betrag >= 0 && betrag <= 100_000_000)) {
+      return { success: false, message: "Die Angebotssumme muss eine Zahl zwischen 0 und 100 Mio. € sein." };
+    }
     if (betrag !== mangel.angebot_eur) {
       if (!["gemeldet", "angebot", "freigabe"].includes(mangel.status)) {
         return { success: false, message: "Nach der Beauftragung lässt sich die Angebotssumme nicht mehr ändern." };
@@ -59,8 +65,11 @@ export function aendere(id, eingabe, benutzer) {
   }
   db.transaction(() => {
     db.updateMangel(id, neu);
-    if (mangel.freigegeben_am && !neu.freigegeben_am) {
-      db.insertMangelHistorie(id, { status: mangel.status, benutzerId: benutzer.id, notiz: "Angebotssumme geändert, Freigabe aufgehoben" });
+    // Jede Änderung der Summe steht im Verlauf, damit nachvollziehbar bleibt, warum ein Angebot unter der Grenze liegt
+    if (neu.angebot_eur !== mangel.angebot_eur) {
+      const aufgehoben = mangel.freigegeben_am && !neu.freigegeben_am ? ", Freigabe aufgehoben" : "";
+      const notiz = `Angebotssumme ${euro(mangel.angebot_eur)} → ${euro(neu.angebot_eur)}${aufgehoben}`;
+      db.insertMangelHistorie(id, { status: mangel.status, benutzerId: benutzer.id, notiz });
     }
   });
   return { success: true, mangel: detail(id) };

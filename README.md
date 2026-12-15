@@ -11,7 +11,7 @@ Der Prototyp setzt die Roadmap-Stufe **„Now“** aus dem Strategiedokument um:
 |---|---|
 | 1 · LV-Ingestion | LV als **XLSX, CSV oder PDF** hochladen → Positionen (Pos., Anlage, Leistung, Norm, Zyklus, Preis, intern/extern) werden extrahiert → Vorschau prüfen/korrigieren → übernehmen |
 | 2 · Wartungsplan & Disposition | Positionen mit gleichem Anlagennamen werden zu einer **Anlage** gebündelt (z. B. Aufzug: Wartung + Hauptprüfung); Termine für 24 Monate aus dem Zyklus, SV-Prüfungen rollierend ab dem tatsächlichen Prüfdatum; je Position intern (Kostenstelle) oder extern (Nachunternehmer) |
-| 3 · Nachweis-Engine | Protokolle per Upload (intern) oder **Nachunternehmer-Portal ohne Login** → Text lesen → automatisch der richtigen Wartungsposition zuordnen → Status „nachgewiesen“. Mängel werden als Folgeaufgaben extrahiert. Unsichere Fälle werden **Prüffälle** mit Begründung (Human-in-the-Loop). Mängel laufen in sieben Stufen bis zur Nachprüfung, Angebote über der Freigabegrenze gibt die Bereichsleitung frei |
+| 3 · Nachweis-Engine | Protokolle per Upload (intern) oder **Nachunternehmer-Portal mit Zugangscode je Firma** → Text lesen → automatisch der richtigen Wartungsposition zuordnen → Status „nachgewiesen“. Mängel werden als Folgeaufgaben extrahiert. Unsichere Fälle werden **Prüffälle** mit Begründung (Human-in-the-Loop). Mängel laufen in sieben Stufen bis zur Nachprüfung, Angebote über der Freigabegrenze gibt die Bereichsleitung frei |
 | 4 · Eskalation & Ampel | Ampel je Termin (grün = nachgewiesen, gelb = **jetzt beauftragen**: Vorwarnzeit läuft, noch nicht vergeben, rot = überfällig), Vorwarnzeit standardmäßig 9 Monate, Nachweisquote je Objekt, Eskalationsliste, Vorschau der nächsten 3/6/9/12 Monate, **Northstar**: automatisch zugeordnete Nachweise pro Woche |
 | 5 · Rollen & Berichte (v2) | **Drei Subdomains mit eigener Anmeldung** für Objekt-, Bereichs- und Niederlassungsleitung, Zugriffsschutz je Ebene; Rückblick (Monat, Quartal, Jahr), Ausblick und Anlagenblatt als Druckansicht; E-Mail-Erinnerungen (optional per SMTP) |
 
@@ -42,7 +42,7 @@ In der `.env` den Wert von `SESSION_SECRET` durch einen zufälligen ersetzen. Ei
 ```bash
 openssl rand -hex 32                                            # macOS/Linux
 ```
-Für eine reine Vorführung auf dem eigenen Rechner läuft PROOFM auch mit dem Platzhalter.
+Mit dem Platzhalter oder einem Wert unter 32 Zeichen startet das Backend nicht, weil sich damit Sitzungs-Cookies fälschen ließen.
 
 **3. Docker Desktop starten, dann bauen und starten:**
 ```bash
@@ -107,7 +107,7 @@ Was die Ebenen sehen und tun:
 | Bereichsleitung | Summen je Objekt, einzeln nur Ausnahmen; Filter nach Objekt | Objekte anlegen und Objektleitungen zuweisen, Angebote freigeben, an Fälle erinnern |
 | Niederlassungsleitung | Summen je Bereich; Filter nach Bereich und Objekt | Ziele und Grenzen setzen, sonst nur lesen |
 
-Externe Firmen brauchen kein Login: Ihre Upload-Seite öffnet sich über den Link unter Nachweise › Upload-Seite für Betriebe.
+Externe Firmen brauchen kein Konto, aber einen Zugangscode: Link und Codes stehen unter Nachweise › Upload-Seite für Betriebe.
 Die Werte kommen beim ersten Start aus der `.env` (`DEMO_EMAIL`, `DEMO_EMAIL_BEREICH`, `DEMO_EMAIL_NIEDERLASSUNG`, `DEMO_PASSWORT`).
 Wer sie dort ändert, muss die Datenbank danach zurücksetzen.
 
@@ -146,7 +146,7 @@ Start als Objektleitung auf http://objekt.localhost:8080.
 5. **Mängel**: einen der beiden BMA-Mängel durch die Stufen führen. Mit einer Angebotssumme über 5.000 € wartet er auf die Freigabe der Bereichsleitung.
 6. **bereich.localhost:8080**: Übersicht, **Objekte** im Vergleich (auch anlegen und einer Objektleitung zuweisen), unter **Entscheidungen** das Angebot freigeben oder die Objektleitung erinnern. Termine, Mängel und Berichte zeigen Summen je Objekt. Hochladen und bearbeiten kann nur die Objektleitung. **niederlassung.localhost:8080**: Summen je Bereich (Übersicht, **Bereiche** im Vergleich, Termine, Mängel, Berichte). Oben auf jeder Seite einen Bereich wählen: Dann gelten alle Zahlen für ihn, aufgeteilt nach seinen Objekten, und die Wahl bleibt beim Wechsel des Reiters. Die Niederlassung sieht nur zu und setzt Ziele; freigeben, erinnern und Objekte zuweisen macht die Bereichsleitung.
 7. **Berichte › Rückblick** für Monat, Quartal oder Jahr und **Ausblick**, z. B. auf das nächste Quartal → „Als PDF speichern“.
-8. **Upload-Seite für Betriebe** (Nachweise) → ein Protokoll ohne Login hochladen (z. B. im Inkognito-Fenster): Eingangsnummer und Check der Pflichtangaben. Geplant ist auch eine Schnittstelle, sodass man die Protokolle hier automatisch hochladen kann.
+8. **Upload-Seite für Betriebe** (Nachweise) → für eine Firma einen Zugangscode erzeugen, damit ein Protokoll hochladen (z. B. im Inkognito-Fenster): Eingangsnummer und Check der Pflichtangaben. Geplant ist auch eine Schnittstelle, sodass man die Protokolle hier automatisch hochladen kann.
 
 
 ---
@@ -216,12 +216,13 @@ Integration Prototyp/
 | Variable | Pflicht | Beschreibung |
 |---|---|---|
 | `APP_PORT` | ✓ | Port des Backends (Container: 3000) |
-| `SESSION_SECRET` | ✓ | Geheimnis für Session-Cookies |
+| `SESSION_SECRET` | ✓ | Geheimnis für Session-Cookies, mindestens 32 zufällige Zeichen |
 | `DB_PATH` | ✓ | SQLite-Datei (Container: `/app/data/proofm.db`) |
 | `UPLOAD_DIR` | ✓ | Ablage für LVs/Protokolle (Container: `/app/data/uploads`) |
 | `DEMO_EMAIL` / `DEMO_PASSWORT` | ✓ | Demo-Konto der Objektleitung, wird beim ersten Start angelegt |
 | `DEMO_EMAIL_BEREICH` / `DEMO_EMAIL_NIEDERLASSUNG` | – | Demo-Konten der Leitung, gleiches Passwort (Standard: siehe Tabelle oben) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_VON` | – | E-Mail-Erinnerungen; ohne `SMTP_HOST` stehen sie nur im Log |
+| `TRUST_PROXY` | – | Zahl der Proxys vor dem Backend (docker-compose: 1 für nginx, mit einem weiteren HTTPS-Proxy davor: 2). Lokal leer lassen |
 | `BASIS_URL` | – | Öffentliche Adresse ohne Subdomain für Links in E-Mails (Standard `http://localhost:8080`) |
 
 ### API (Auszug)
@@ -244,14 +245,16 @@ Integration Prototyp/
 | GET/POST | `/api/objektleitungen` · PUT `/api/objekte/:id/objektleitung` | Konto für eine Objektleitung anlegen, Objekt zuweisen (nur Bereichsleitung) |
 | GET | `/api/cockpit?einheitId=2` · `/api/kennzahlen/verlauf` · `/api/kennzahlen/gewerke` | Cockpits der Leitung |
 | GET | `/api/berichte/rueckblick?objektId=1&zeitraum=2026-11` · `/api/berichte/ausblick?objektId=1&zeitraum=2027-q1` | Berichte für Monat, Quartal (`2026-q4`) oder Jahr (`2026`), mit `einheitId` statt `objektId` über alle Objekte |
-| GET/POST | `/api/portal/:token` · `/api/portal/:token/upload` | Nachunternehmer-Portal (ohne Login) |
+| GET/POST | `/api/portal/:token` · `/api/portal/:token/anmelden` · `/api/portal/:token/upload` | Nachunternehmer-Portal (Zugangscode je Firma im Kopf `X-Zugangscode`) |
+| GET/POST/DELETE | `/api/objekte/:id/portal-zugaenge[/:nachunternehmerId]` | Zugangscodes ansehen, erzeugen, sperren (Objektleitung) |
 
 ## Bekannte Grenzen des Prototyps
 
 - Die Niederlassung sieht nur zu und setzt Ziele. Freigeben, erinnern und Objekte verwalten macht die Bereichsleitung, Arbeit im Objekt nur die Objektleitung.
 - Drei Demo-Konten, je Ebene eines; die übrigen Objektleitungen sind erfunden und können sich nicht anmelden. Die Bereichsleitung kann weitere Objektleitungen anlegen. Konten für die Leitung, Passwort ändern und Konten löschen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
 - Termine reichen 24 Monate ab Planstart; liegt die nächste Frist dahinter (z. B. SV-Prüfung alle 36 Monate), wird sie trotzdem angelegt.
-- Der Upload-Link gilt je Objekt, nicht je Firma.
+- Der Upload-Link gilt je Objekt; jede Firma meldet sich dort mit ihrem eigenen Zugangscode an.
 - Eine Unterschrift als Bild im PDF erkennt die Textsuche nicht. PROOFM meldet dann „nicht gefunden“, lehnt den Bericht aber nicht ab.
-- Kein HTTPS. Für den Betrieb hinter einem Reverse-Proxy `cookie.secure` in `middleware/session.js` aktivieren.
+- Kein eigenes HTTPS. Für eine öffentliche Installation einen HTTPS-Proxy vor nginx setzen, der den Host-Kopf unverändert weitergibt (die Subdomain entscheidet über die Rolle) und `X-Forwarded-Proto` setzt, dazu `TRUST_PROXY=2`. Das Sitzungs-Cookie ist dann automatisch nur verschlüsselt gültig. Ein eigenes, langes `DEMO_PASSWORT` wählen.
+- Sicherheit (geprüft am 15.12.2026): Alle SQL-Abfragen mit Platzhaltern; jede Route prüft Rolle und Sicht im Backend; hochgeladene Dateien werden mit dem Typ ihrer Endung, `nosniff` und ohne Skripte ausgeliefert; schreibende Anfragen von fremden Seiten (Origin) werden abgewiesen; Sicherheitsköpfe in `frontend/nginx.conf`. Details in `backend/test/sicherheit.test.js`.
 

@@ -40,6 +40,14 @@ export function requireBereichsleitung(req, res, next) {
   next();
 }
 
+// Firmen anlegen, ändern und löschen: Objekt- und Bereichsleitung, nicht die Niederlassung
+export function requireNichtNiederlassung(req, res, next) {
+  if (req.session.user.rolle === "niederlassungsleitung") {
+    return res.status(403).json({ success: false, message: "Die Niederlassung sieht Summen und setzt Ziele. Firmen pflegen Objekt- und Bereichsleitung." });
+  }
+  next();
+}
+
 // Für Listen: setzt req.objektIds auf die sichtbaren Objekte, eingeschränkt durch ?objektId= oder ?einheitId=
 export function mitSicht(req, res, next) {
   const sichtbar = zugriffModel.sichtbareObjekte(req.session.user);

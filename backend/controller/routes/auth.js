@@ -4,7 +4,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import * as authModel from "../../model/authModel.js";
 import * as claude from "../lib/claude.js";
-import { oberflaecheVon } from "../lib/oberflaeche.js";
+import { oberflaecheVon, hostVon } from "../lib/oberflaeche.js";
 import * as einstellungenModel from "../../model/einstellungenModel.js";
 
 const router = express.Router();
@@ -18,7 +18,7 @@ const loginLimiter = rateLimit({
 // API-Endpunkt: Login. Die Subdomain bestimmt die Rolle (objekt.…, bereich.…, niederlassung.…).
 router.post("/api/login", loginLimiter, (req, res) => {
   const { email, passwort } = req.body || {};
-  const oberflaeche = oberflaecheVon(req.hostname);
+  const oberflaeche = oberflaecheVon(hostVon(req));
   if (!oberflaeche) return res.status(400).json({ success: false, message: "Bitte melden Sie sich über die Adresse Ihrer Ebene an, z. B. objekt.…" });
   const result = authModel.login(email, passwort, oberflaeche.rolle);
   if (!result.success) return res.status(401).json(result);
@@ -44,7 +44,7 @@ router.get("/api/session", (req, res) => {
     loggedIn: Boolean(user),
     user,
     // objekt | bereich | niederlassung, null = Adresse ohne Ebene (das Frontend zeigt den Wegweiser)
-    oberflaeche: oberflaecheVon(req.hostname)?.id ?? null,
+    oberflaeche: oberflaecheVon(hostVon(req))?.id ?? null,
     kiAktiv: claude.istAktiv(),
     // Startseite nach der Anmeldung (Einstellungen › Startseite)
     startseite: user ? einstellungenModel.startseiteFuer(user) : null,

@@ -138,18 +138,53 @@ export function Balkenliste({ zeilen, segmente, einheit = 'Termine', leer = 'Kei
   )
 }
 
+// Stand der offenen Termine in der Vorschau, von unten nach oben (beauftragt liegt an der Grundlinie).
+// „Jetzt beauftragen“ ist zusätzlich schraffiert, weil Grün und Gelb bei Rot-Grün-Schwäche nah beieinander liegen.
+export const VORSCHAU = [
+  { schluessel: 'beauftragt', name: 'Beauftragt', klasse: 'beauftragt' },
+  { schluessel: 'jetzt', name: 'Jetzt beauftragen', klasse: 'jetzt' },
+  { schluessel: 'spaeter', name: 'Nicht beauftragt, Vorwarnzeit noch nicht erreicht', klasse: 'spaeter' },
+]
+
+const anteil = (teil, m, segmente) => (summe(m, segmente) ? Math.round((teil / summe(m, segmente)) * 100) : null)
+const prozentText = (p) => (p === null ? '–' : `${p} %`)
+
+// Voreinstellung der Monatssäulen: Bilanz je Fälligkeitsmonat
+const BILANZ_ANSICHT = {
+  kopf: 'Fällig im',
+  titel: (m) => `Fällig im ${monatsname(m.monat, true)}`,
+  spalte: { titel: 'Fristgerecht', wert: (m) => prozentText(anteil(m.fristgerecht || 0, m, BILANZ)) },
+  leer: 'In diesem Zeitraum war für diese Auswahl nichts fällig.',
+}
+
 /**
- * Gestapelte Säulen je Monat (Bilanz je Fälligkeitsmonat). monate: [{ monat: '2026-11', ...werte }].
- * to(m) liefert für einen Monat das Ziel der Säule oder null.
+ * Gestapelte Säulen je Monat. monate: [{ monat: '2026-11', ...werte }]. to(m) liefert das Ziel einer Säule oder null.
+ * Ohne weitere Angaben die Bilanz je Fälligkeitsmonat; für andere Reihen (Vorschau, Kalenderwochen):
+ *   kopf      Spaltenkopf der Tabelle für den Zeitpunkt
+ *   titel(m)  Überschrift im Tooltip und Zeilenkopf der Tabelle
+ *   achse(m)  Beschriftung unter der Säule (Standard: Monatsname, beim Jahreswechsel mit Jahr)
+ *   zusatz(m) letzte Zeile im Tooltip
+ *   spalte    zusätzliche Tabellenspalte { titel, wert(m) }
+ *   marke     senkrechte Linie vor der Säule `index`, mit Text { index, text }
  */
-export function Monatssaeulen({ monate, segmente = BILANZ, to, ziel }) {
+export function Monatssaeulen({ monate, segmente = BILANZ, to, ziel, kopf, titel, achse, zusatz, spalte, leer, marke }) {
   const [alsTabelle, setAlsTabelle] = useState(false)
   const [hover, setHover] = useState(null)
+  const bilanz = segmente === BILANZ
+  kopf ??= bilanz ? BILANZ_ANSICHT.kopf : 'Monat'
+  titel ??= bilanz ? BILANZ_ANSICHT.titel : (m) => monatsname(m.monat, true)
+  spalte ??= bilanz ? BILANZ_ANSICHT.spalte : null
+  leer ??= bilanz ? BILANZ_ANSICHT.leer : 'Keine Einträge in diesem Zeitraum.'
   const max = Math.max(1, ...monate.map((m) => summe(m, segmente)))
   const n = monate.length
   const nachgewiesen = (m) => (m.fristgerecht || 0) + (m.verspaetet || 0)
-  const anteil = (teil, m) => (summe(m, segmente) ? Math.round((teil / summe(m, segmente)) * 100) : null)
-  if (monate.every((m) => summe(m, segmente) === 0)) return <div className="leer">In diesem Zeitraum war für diese Auswahl nichts fällig.</div>
+  const bilanzZusatz = (m) =>
+    summe(m, segmente) === 0
+      ? 'Nichts fällig.'
+      : `${anteil(m.fristgerecht || 0, m, segmente)} % fristgerecht, ${anteil(nachgewiesen(m), m, segmente)} % nachgewiesen${ziel ? ` (Ziel ${ziel} %)` : ''}`
+  zusatz ??= bilanz ? bilanzZusatz : () => null
+  const beschriftung = achse || ((m, i) => (n <= 12 || (n - 1 - i) % 3 === 0 ? `${monatsname(m.monat)}${m.monat.endsWith('-01') || n > 12 ? ` ${m.monat.slice(2, 4)}` : ''}` : ''))
+  if (monate.every((m) => summe(m, segmente) === 0)) return <div className="leer">{leer}</div>
 
   return (
     <div className="diagramm">
@@ -159,29 +194,39 @@ export function Monatssaeulen({ monate, segmente = BILANZ, to, ziel }) {
           <table>
             <thead>
               <tr>
-                <th>Fällig im</th>
+                <th>{kopf}</th>
                 {segmente.map((g) => <th key={g.schluessel} className="zahlspalte">{g.name}</th>)}
-                <th className="zahlspalte">Fristgerecht</th>
+                <th className="zahlspalte">Summe</th>
+                {spalte && <th className="zahlspalte">{spalte.titel}</th>}
               </tr>
             </thead>
             <tbody>
-              {monate.map((m) => (
-                <tr key={m.monat}>
-                  <td>{monatsname(m.monat, true)}</td>
-                  {segmente.map((g) => <td key={g.schluessel} className="zahlspalte">{m[g.schluessel] || 0}</td>)}
-                  <td className="zahlspalte">{anteil(m.fristgerecht || 0, m) === null ? '–' : `${anteil(m.fristgerecht || 0, m)} %`}</td>
-                </tr>
-              ))}
+              {monate.map((m) => {
+                const ziel_ = to?.(m)
+                return (
+                  <tr key={m.monat}>
+                    <td>{ziel_ ? <Link to={ziel_}>{titel(m)}</Link> : titel(m)}</td>
+                    {segmente.map((g) => <td key={g.schluessel} className="zahlspalte">{m[g.schluessel] || 0}</td>)}
+                    <td className="zahlspalte"><strong>{summe(m, segmente)}</strong></td>
+                    {spalte && <td className="zahlspalte">{spalte.wert(m)}</td>}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       ) : (
         <div className="saeulen" style={{ '--spalten': n }} onMouseLeave={() => setHover(null)}>
           <div className="saeulen__flaeche">
+            {marke && marke.index > 0 && marke.index < n && (
+              <div className={`saeulen__marke ${marke.index > n / 2 ? 'saeulen__marke--links' : ''}`} style={{ left: `${(marke.index / n) * 100}%` }} aria-hidden="true">
+                <span>{marke.text}</span>
+              </div>
+            )}
             {monate.map((m, i) => {
               const gesamt = summe(m, segmente)
               const ziel_ = to?.(m)
-              const label = `${monatsname(m.monat, true)}: ${gesamt} fällig, ${segmente.map((g) => `${g.name} ${m[g.schluessel] || 0}`).join(', ')}`
+              const label = `${titel(m)}: ${gesamt}, ${segmente.map((g) => `${g.name} ${m[g.schluessel] || 0}`).join(', ')}`
               const saeule = (
                 <span className="saeulen__saeule" style={{ height: `${(gesamt / max) * 100}%` }}>
                   {[...segmente].reverse().map((g) =>
@@ -207,23 +252,12 @@ export function Monatssaeulen({ monate, segmente = BILANZ, to, ziel }) {
                 className="saeulen__tooltip-ort"
                 style={{ left: `${((hover + 0.5) / n) * 100}%`, transform: `translateX(${hover < 2 ? '-10%' : hover > n - 3 ? '-90%' : '-50%'})` }}
               >
-                <Hinweis
-                  titel={`Fällig im ${monatsname(monate[hover].monat, true)}`}
-                  werte={monate[hover]}
-                  segmente={segmente}
-                  zusatz={
-                    summe(monate[hover], segmente) === 0
-                      ? 'Nichts fällig.'
-                      : `${anteil(monate[hover].fristgerecht || 0, monate[hover])} % fristgerecht, ${anteil(nachgewiesen(monate[hover]), monate[hover])} % nachgewiesen${ziel ? ` (Ziel ${ziel} %)` : ''}`
-                  }
-                />
+                <Hinweis titel={titel(monate[hover])} werte={monate[hover]} segmente={segmente} zusatz={zusatz(monate[hover])} />
               </div>
             )}
           </div>
           <div className="saeulen__achse">
-            {monate.map((m, i) => (
-              <span key={m.monat}>{n <= 12 || (n - 1 - i) % 3 === 0 ? `${monatsname(m.monat)}${m.monat.endsWith('-01') || n > 12 ? ` ${m.monat.slice(2, 4)}` : ''}` : ''}</span>
-            ))}
+            {monate.map((m, i) => <span key={m.monat}>{beschriftung(m, i)}</span>)}
           </div>
         </div>
       )}
@@ -273,4 +307,12 @@ export function Sparkline({ werte, label }) {
       <circle cx={x(li)} cy={y(lv)} r="2.5" />
     </svg>
   )
+}
+
+// Kernaussage der Monatsbilanz in einem Satz
+export function bilanzSatz(bilanz) {
+  const s = bilanz.reduce((a, m) => ({ f: a.f + m.fristgerecht, v: a.v + m.verspaetet, x: a.x + m.fehlt }), { f: 0, v: 0, x: 0 })
+  const gesamt = s.f + s.v + s.x
+  if (gesamt === 0) return 'Im Zeitraum war nichts fällig.'
+  return `Von ${gesamt} fälligen Terminen wurden ${Math.round((s.f / gesamt) * 100)} % fristgerecht nachgewiesen, ${s.v} verspätet; ${s.x} sind überfällig.`
 }

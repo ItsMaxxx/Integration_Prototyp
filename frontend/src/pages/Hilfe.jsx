@@ -153,7 +153,7 @@ export default function Hilfe({ session }) {
               Weil sie noch nicht vergeben ist und ihre Vorwarnzeit läuft. Sobald eine Firma oder Kostenstelle eingetragen ist, ist sie nicht mehr gelb.
             </Frage>
             <Frage frage="Braucht eine externe Firma ein Konto?">
-              Nein. Sie bekommt den Link der Upload-Seite des Objekts und kann damit nur Berichte hochladen. Danach sieht sie eine Eingangsnummer und ob Prüfer, Prüfdatum, Unterschrift und bei Messungen das Messgerät gefunden wurden. Fehlt etwas, kann sie die Seite gleich nachreichen. PROOFM lehnt keinen Bericht ab.
+              Nein, aber einen eigenen Zugangscode. Sie bekommt den Link der Upload-Seite des Objekts und von der Objektleitung einen Code (Nachweise › Upload-Seite für Betriebe), den diese jederzeit erneuern oder sperren kann. Ohne gültigen Code nimmt die Seite nichts an; jeder Bericht trägt den Namen der Firma, deren Code verwendet wurde. Die Firma kann nur Berichte hochladen. Danach sieht sie eine Eingangsnummer und ob Prüfer, Prüfdatum, Unterschrift und bei Messungen das Messgerät gefunden wurden. Fehlt etwas, kann sie die Seite gleich nachreichen. PROOFM lehnt keinen Bericht ab.
             </Frage>
           </Abschnitt>
         </div>

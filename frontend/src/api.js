@@ -1,8 +1,8 @@
 // Kleiner fetch-Wrapper: gleicher Ursprung (nginx bzw. Vite-Proxy) → Session-Cookie wird automatisch mitgeschickt.
 // Die Antwort enthält zusätzlich _status (HTTP-Status), z. B. um 403 und 404 zu unterscheiden.
 
-export async function api(pfad, { method = 'GET', body, form } = {}) {
-  const optionen = { method, headers: {} }
+export async function api(pfad, { method = 'GET', body, form, headers = {} } = {}) {
+  const optionen = { method, headers: { ...headers } }
   if (form) {
     optionen.body = form
   } else if (body !== undefined) {

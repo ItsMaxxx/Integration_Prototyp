@@ -242,6 +242,8 @@ function Kontakte({ kontext }) {
   const [form, setForm] = useState(LEER)
   const [bearbeiteId, setBearbeiteId] = useState(null)
   const [fehler, setFehler] = useState('')
+  // Die Niederlassung sieht die Kontakte, pflegt sie aber nicht (Backend: requireNichtNiederlassung)
+  const nurLesen = kontext.leitung === 'niederlassung'
 
   const laden = () => api(mitSicht('/api/nachunternehmer', kontext)).then((d) => setListe((d.nachunternehmer || []).filter((n) => n.kontakt)))
   useEffect(() => { laden() }, [kontext.sicht])
@@ -286,13 +288,13 @@ function Kontakte({ kontext }) {
             Anschließend ordnen Sie die Firma unter <strong>Anlagen › Leistungen und Vergabe</strong> jeder Leistung mit Vergabe „extern“ zu.
           </li>
           <li>
-            Die Firma reicht Berichte über die <strong>Upload-Seite für Betriebe</strong> ein (Nachweise › Upload-Seite für Betriebe) ein.
-            Ein Benutzerkonto ist dafür nicht erforderlich.
+            Die Firma reicht Berichte über die <strong>Upload-Seite für Betriebe</strong> ein (Nachweise › Upload-Seite für Betriebe).
+            Ein Benutzerkonto braucht sie dafür nicht, aber einen eigenen Zugangscode, den die Objektleitung dort erzeugt.
           </li>
         </ul>
       </InfoBox>
 
-      <form className="karte" onSubmit={speichern} style={{ marginBottom: '1rem' }}>
+      {nurLesen ? null : <form className="karte" onSubmit={speichern} style={{ marginBottom: '1rem' }}>
         <h2>{bearbeiteId ? 'Nachunternehmer bearbeiten' : 'Neuer Nachunternehmer'}</h2>
         {fehler && <div className="meldung meldung--fehler">{fehler}</div>}
         <div className="raster raster--4" style={{ marginBottom: '0.9rem' }}>
@@ -306,7 +308,7 @@ function Kontakte({ kontext }) {
           <button className="btn btn--primaer">{bearbeiteId ? 'Speichern' : 'Hinzufügen'}</button>
           {bearbeiteId && <button type="button" className="btn" onClick={() => { setBearbeiteId(null); setForm(LEER) }}>Abbrechen</button>}
         </div>
-      </form>
+      </form>}
 
       <section className="karte">
         {!liste ? (
@@ -333,8 +335,8 @@ function Kontakte({ kontext }) {
                       {n.leistungen > 0 ? <Link to={baueAdresse(kontext.basis, 'nachunternehmer', 'wer-macht-was', null, { firma: n.firma })}>{n.leistungen}</Link> : <span className="leise">keine</span>}
                     </td>
                     <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                      <button className="btn btn--klein" onClick={() => { setBearbeiteId(n.id); setForm(n); window.scrollTo(0, 0) }}>Bearbeiten</button>{' '}
-                      <button className="btn btn--klein btn--gefahr" disabled={n.auchAnderswo} title={n.auchAnderswo ? 'Die Firma ist auch in anderen Objekten tätig und kann deshalb nicht gelöscht werden' : 'Firma löschen'} onClick={() => loeschen(n)}>✕</button>
+                      {!nurLesen && <><button className="btn btn--klein" onClick={() => { setBearbeiteId(n.id); setForm(n); window.scrollTo(0, 0) }}>Bearbeiten</button>{' '}
+                      <button className="btn btn--klein btn--gefahr" disabled={n.auchAnderswo} title={n.auchAnderswo ? 'Die Firma ist auch in anderen Objekten tätig und kann deshalb nicht gelöscht werden' : 'Firma löschen'} onClick={() => loeschen(n)}>✕</button></>}
                     </td>
                   </tr>
                 ))}

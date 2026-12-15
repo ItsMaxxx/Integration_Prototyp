@@ -144,6 +144,21 @@ CREATE TABLE IF NOT EXISTS protokolle (
     pflichtangaben   TEXT                        -- JSON: Prüfer, Datum, Unterschrift, Messgerät (lib/pflichtangaben.js)
 );
 
+-- Zugänge zur Upload-Seite: ein Zugangscode je Firma und Objekt. Gespeichert sind nur Salz und scrypt-Hash; der Code
+-- wird beim Erzeugen einmal angezeigt. Erneuern ersetzt den Code, Sperren setzt gesperrt_am.
+CREATE TABLE IF NOT EXISTS portal_zugaenge (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    objekt_id          INTEGER NOT NULL REFERENCES objekte(id) ON DELETE CASCADE,
+    nachunternehmer_id INTEGER NOT NULL REFERENCES nachunternehmer(id) ON DELETE CASCADE,
+    code_salz          TEXT NOT NULL,
+    code_hash          TEXT NOT NULL,
+    erstellt_am        TEXT NOT NULL DEFAULT (datetime('now')),
+    erstellt_von       INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+    gesperrt_am        TEXT,
+    zuletzt_genutzt    TEXT,
+    UNIQUE (objekt_id, nachunternehmer_id)
+);
+
 -- Nachgereichte Seiten zu einem Bericht, z. B. die unterschriebene letzte Seite
 CREATE TABLE IF NOT EXISTS protokoll_anhaenge (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -45,3 +45,6 @@
 .eingangsbeleg__angaben li > span:first-child { color: var(--gruen); font-weight: 700; }
 .eingangsbeleg__angaben li > span:last-child { color: var(--text-leise); text-align: right; overflow-wrap: anywhere; }
 .eingangsbeleg__fehlt > span:first-child, .eingangsbeleg__fehlt > span:last-child { color: var(--gelb) !important; }
+
+.portal__anmeldung { display: flex; flex-direction: column; gap: 0.9rem; }
+.portal__anmeldung input { font-family: ui-monospace, monospace; letter-spacing: 0.08em; }

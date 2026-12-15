@@ -40,3 +40,5 @@
 .kandidat__gruende { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.88rem; color: #9ee8c4; flex: 1; }
 .kandidat__grund--gegen { color: #ff9a9a; }
 .kandidat .btn { justify-content: center; }
+
+.zugangscode { font-family: ui-monospace, monospace; font-size: 1.1rem; letter-spacing: 0.1em; padding: 0.1rem 0.4rem; background: rgba(0, 0, 0, 0.3); border-radius: 4px; user-select: all; }

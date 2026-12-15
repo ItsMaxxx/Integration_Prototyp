@@ -1,21 +1,28 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, datum } from '../api'
+import { Link } from 'react-router-dom'
+import { api, datum, monatsname } from '../api'
 import { baueAdresse, mitSicht } from '../lib/adresse'
 import { ART, BEGRIFFE, vergabeText } from '../begriffe'
 import Kennzahl from '../components/Kennzahl'
-import Terminchart from '../components/Terminchart'
-import Wochenchart from '../components/Wochenchart'
+import { ALTER, BILANZ, bilanzSatz, Bullet, Monatssaeulen, VORSCHAU } from '../components/Diagramme'
+import Wochenchart, { wochenAus } from '../components/Wochenchart'
 import InfoTipp from '../components/InfoTipp'
+import { isoDatum, mehrzahl, quoteFarbe, trend, useFilter } from '../components/Leitung'
 import './Uebersicht.css'
 
-// Übersicht eines Objekts: „Was muss ich heute tun?“ (Niederlassung und Bereich haben pages/Cockpit.jsx)
+// Übersicht eines Objekts: „Was ist überfällig, was muss ich jetzt beauftragen?“ (Niederlassung und Bereich haben
+// pages/Cockpit.jsx). Die Kennzahlen kommen aus demselben Backend wie das Objektblatt der Leitung, damit beide Seiten
+// dieselben Werte zeigen. Gewerk und Leistung stehen in der Adresse (?gewerk=<Name>&art=sv|wartung) und gelten für die
+// ganze Seite, wie in den Terminlisten.
 export default function Uebersicht({ kontext }) {
+  const [suche, setze] = useFilter()
   const [termine, setTermine] = useState(null)
   const [einstellungen, setEinstellungen] = useState(null)
+  const [kennzahlen, setKennzahlen] = useState(null)
   const [northstar, setNorthstar] = useState(null)
   const [erinnerungen, setErinnerungen] = useState([])
-  const [suche, setSuche] = useSearchParams()
+  const gewerk = suche.get('gewerk') || null
+  const art = ['sv', 'wartung'].includes(suche.get('art')) ? suche.get('art') : null
 
   useEffect(() => {
     api(mitSicht('/api/termine', kontext)).then((d) => setTermine(d.termine || []))
@@ -24,24 +31,26 @@ export default function Uebersicht({ kontext }) {
     api(mitSicht('/api/erinnerungen', kontext)).then((d) => setErinnerungen(d.erinnerungen || []))
   }, [kontext.sicht])
 
-  if (!termine || !einstellungen) return <div className="laden">Lade Übersicht …</div>
+  useEffect(() => {
+    let aktuell = true
+    const filter = new URLSearchParams({ gewerk: gewerk || 'alle', leistung: art || 'alle' })
+    api(`/api/objekte/${kontext.objekt.id}/kennzahlen?${filter}`).then((d) => aktuell && d.success && setKennzahlen(d))
+    return () => { aktuell = false }
+  }, [kontext.sicht, gewerk, art])
 
-  // Der Filter steht in der Adresse: ?art=sv|wartung
-  const filterArt = suche.get('art')
-  const setzeArt = (wert) => setSuche(wert === 'alle' ? {} : { art: wert }, { replace: true })
+  if (!termine || !einstellungen || !kennzahlen) return <div className="laden">Lade Übersicht …</div>
 
-  const heute = new Date()
-  const heuteIso = heute.toISOString().slice(0, 10)
-  const rot = termine.filter((t) => t.ampel === 'rot').sort((a, b) => a.faellig_am.localeCompare(b.faellig_am))
-  const gelb = termine.filter((t) => t.ampel === 'gelb')
-  const nachgewiesen = termine.filter((t) => t.status === 'nachgewiesen').length
-  const quote = nachgewiesen + rot.length === 0 ? 100 : Math.round((nachgewiesen / (nachgewiesen + rot.length)) * 100)
+  const { kennzahlen: k, ziele } = kennzahlen
+  const heute = isoDatum(new Date())
+  const passt = (t) => (!gewerk || (t.gewerk || 'ohne Gewerk') === gewerk) && (!art || (art === 'sv' ? t.art === 'sv_pruefung' : t.art === 'wartung'))
+  const auswahl = termine.filter(passt)
+  const rot = auswahl.filter((t) => t.ampel === 'rot').sort((a, b) => a.faellig_am.localeCompare(b.faellig_am))
+  const gelb = auswahl.filter((t) => t.ampel === 'gelb')
+  const svRot = rot.filter((t) => t.art === 'sv_pruefung').length
   const prueffaelle = kontext.zaehler?.prueffaelle ?? 0
-
-  const kuenftig = termine.filter(
-    (t) => t.status === 'offen' && t.faellig_am >= heuteIso && (!filterArt || (filterArt === 'sv' ? t.art === 'sv_pruefung' : t.art === 'wartung')),
-  )
   const vorwarnung = einstellungen.vorwarnungMonate
+  // Ziele in den Terminlisten tragen die Auswahl dieser Seite weiter
+  const liste = (unterseite, filter) => baueAdresse(kontext.basis, 'termine', unterseite, null, { gewerk, art, ...filter })
 
   return (
     <div className="seite uebersicht">
@@ -49,70 +58,183 @@ export default function Uebersicht({ kontext }) {
 
       {erinnerungen.length > 0 && <Erinnerungen liste={erinnerungen} basis={kontext.basis} />}
 
-      <div className="raster raster--4">
-        <Kennzahl titel={BEGRIFFE.ueberfaellig.name} wert={rot.length} farbe={rot.length ? 'rot' : 'gruen'} hinweis="Frist abgelaufen, kein Nachweis" info={BEGRIFFE.ueberfaellig.erklaerung} to={baueAdresse(kontext.basis, 'termine', 'ueberfaellig')} />
-        <Kennzahl titel={BEGRIFFE.jetztBeauftragen.name} wert={gelb.length} farbe={gelb.length ? 'gelb' : undefined} hinweis={`in den nächsten ${vorwarnung} Monaten fällig, noch keine Firma`} info={BEGRIFFE.jetztBeauftragen.erklaerung} to={baueAdresse(kontext.basis, 'termine', 'beauftragung-offen')} />
-        <Kennzahl titel={BEGRIFFE.bittePruefen.name} wert={prueffaelle} farbe={prueffaelle ? 'blau' : undefined} hinweis="Berichte, die PROOFM nicht sicher zuordnet" info={BEGRIFFE.bittePruefen.erklaerung} to={baueAdresse(kontext.basis, 'nachweise', 'prueffaelle')} />
-        <Kennzahl titel={BEGRIFFE.nachweisquote.name} wert={quote} einheit="%" farbe={quote >= 95 ? 'gruen' : quote >= 80 ? 'gelb' : 'rot'} hinweis="Anteil fälliger Termine mit Nachweis" info={BEGRIFFE.nachweisquote.erklaerung} to={baueAdresse(kontext.basis, 'berichte', 'rueckblick')} />
+      <div className="filter" style={{ marginBottom: 0 }}>
+        <label className="filter__wahl">
+          Gewerk
+          <select value={gewerk || 'alle'} onChange={(e) => setze('gewerk', e.target.value)}>
+            <option value="alle">Alle Gewerke</option>
+            {kennzahlen.gewerke.map((g) => <option key={g.slug} value={g.name}>{g.name}</option>)}
+          </select>
+        </label>
+        <Segmente titel="Leistung" wert={art || 'alle'} optionen={[['alle', 'Alle'], ['sv', 'SV-Prüfung'], ['wartung', 'Wartung']]} onWahl={(w) => setze('art', w)} />
+        <span className="leise">Die Auswahl gilt für Termine, Nachweisquote und Diagramme dieser Seite. Prüffälle sind Berichte und bleiben ungefiltert.</span>
       </div>
 
-      <section className="karte">
-        <h2>Termine der nächsten 12 Monate</h2>
-        <p className="leise">{kuenftig.length} offene Termine. Fahren Sie über einen Monat für die Aufteilung.</p>
-        <div className="filter">
-          <Segmente titel="Leistung" wert={filterArt || 'alle'} optionen={[['alle', 'Alle'], ['sv', 'SV-Prüfung'], ['wartung', 'Wartung']]} onWahl={setzeArt} />
-          <Link className="filter__rechts" to={baueAdresse(kontext.basis, 'termine', 'vorschau', null, { monate: 12, art: filterArt })}>
-            Als Liste öffnen
-          </Link>
-        </div>
-        <Terminchart termine={kuenftig} heute={heute} vorwarnungMonate={vorwarnung} />
-      </section>
+      <div className="raster raster--4">
+        <Kennzahl
+          titel={BEGRIFFE.ueberfaellig.name}
+          wert={rot.length}
+          farbe={rot.length ? 'rot' : 'gruen'}
+          hinweis={rot.length ? `davon ${mehrzahl(svRot, 'SV-Prüfung', 'SV-Prüfungen')}, ältester seit ${mehrzahl(-rot[0].rest_tage, 'Tag', 'Tagen')}` : 'Frist abgelaufen, kein Nachweis'}
+          info={BEGRIFFE.ueberfaellig.erklaerung}
+          to={liste('ueberfaellig')}
+        />
+        <Kennzahl
+          titel={BEGRIFFE.jetztBeauftragen.name}
+          wert={gelb.length}
+          farbe={gelb.length ? 'gelb' : undefined}
+          hinweis={`Vorwarnzeit läuft, noch nicht beauftragt (Ihr Standard: ${vorwarnung} Monate)`}
+          info={BEGRIFFE.jetztBeauftragen.erklaerung}
+          to={liste('beauftragung-offen', { stand: 'jetzt' })}
+        />
+        <Kennzahl
+          titel={BEGRIFFE.bittePruefen.name}
+          wert={prueffaelle}
+          farbe={prueffaelle ? 'blau' : undefined}
+          hinweis="Berichte, die PROOFM nicht sicher zuordnet"
+          info={BEGRIFFE.bittePruefen.erklaerung}
+          to={baueAdresse(kontext.basis, 'nachweise', 'prueffaelle')}
+        />
+        <Kennzahl
+          titel={BEGRIFFE.nachweisquote.name}
+          wert={k.quote ?? '–'}
+          einheit={k.quote === null ? '' : '%'}
+          farbe={quoteFarbe(k.quote, ziele)}
+          grafik={<Bullet wert={k.quote} ziel={ziele.zielQuote} grenze={ziele.eingreifenUnter} />}
+          hinweis={`Ziel ${ziele.zielQuote} % · ${vormonat(k.zumVormonat)} · davon ${k.verspaetet} verspätet erfüllt`}
+          info={BEGRIFFE.nachweisquote.erklaerung}
+          to={baueAdresse(kontext.basis, 'berichte', 'rueckblick')}
+        />
+      </div>
 
       <div className="raster raster--2">
         <section className="karte">
-          <h2>Überfällig in diesem Objekt</h2>
-          {rot.length === 0 ? (
-            <div className="leer">✓ Nichts überfällig.</div>
-          ) : (
-            <div className="tabelle-wrapper">
-              <table>
-                <thead><tr><th>Seit</th><th>Anlage und Leistung</th></tr></thead>
-                <tbody>
-                  {rot.slice(0, 8).map((t) => (
-                    <tr key={t.id}>
-                      <td className="text-rot">vor {-t.rest_tage} Tagen</td>
-                      <td>
-                        <Link to={`${kontext.basis}/anlagen/${t.anlage_slug}`}>{t.anlage}</Link>
-                        <div className="leise">{ART[t.art]} · Frist {datum(t.faellig_am)} · {vergabeText(t)}</div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <Link to={baueAdresse(kontext.basis, 'termine', 'ueberfaellig')}>Alle überfälligen Termine</Link>
+          <h2>Offene Termine der nächsten 12 Monate</h2>
+          <Vorschau termine={auswahl} heute={heute} vorwarnung={vorwarnung} ziel={(monat) => liste('vorschau', { monat })} />
         </section>
-
         <section className="karte">
-          <h2>Upload-Seite für Betriebe <InfoTipp text={BEGRIFFE.uploadSeite.erklaerung} /></h2>
-          <UploadLink objekt={kontext.objekte.find((o) => o.id === kontext.objekt.id)} />
+          <h2>Nachweise nach Fälligkeitsmonat, letzte 12 Monate</h2>
+          <p className="leise">{bilanzSatz(kennzahlen.bilanz)} Eine Säule mit fehlenden Nachweisen öffnet die überfälligen Termine dieses Monats.</p>
+          <Monatssaeulen monate={kennzahlen.bilanz} segmente={BILANZ} ziel={ziele.zielQuote} to={(m) => (m.fehlt > 0 ? liste('ueberfaellig', { monat: m.monat }) : null)} />
         </section>
       </div>
 
-      {northstar && (
+      <div className="raster raster--2">
         <section className="karte">
-          <h2>
-            Automatisch zugeordnete Nachweise pro Woche
-            <InfoTipp text="Wie viele Berichte PROOFM je Kalenderwoche ganz ohne Rückfrage zugeordnet hat. Das ist die zentrale Erfolgskennzahl (North Star)." />
-          </h2>
-          <Wochenchart wochen={northstar.wochen} />
-          <p className="leise">
-            {northstar.automatisierungsgrad === null ? '–' : `${northstar.automatisierungsgrad} %`} der zugeordneten Berichte ohne Rückfrage.
-          </p>
+          <h2>Überfällige Termine</h2>
+          <UeberfaelligKurz rot={rot} basis={kontext.basis} />
+          <Link to={liste('ueberfaellig')}>Alle überfälligen Termine mit Summen je Gewerk</Link>
         </section>
-      )}
+        {northstar && <Zuordnung northstar={northstar} />}
+      </div>
+
+      <section className="karte">
+        <h2>Upload-Seite für Betriebe <InfoTipp text={BEGRIFFE.uploadSeite.erklaerung} /></h2>
+        <UploadLink objekt={kontext.objekte.find((o) => o.id === kontext.objekt.id)} />
+      </section>
     </div>
+  )
+}
+
+const vormonat = (n) =>
+  n === null ? 'kein Vergleich zum Vormonat' : n === 0 ? 'unverändert zum Vormonat' : `${trend(n)} ${Math.abs(n) === 1 ? 'Punkt' : 'Punkte'} zum Vormonat`
+
+// Stand eines offenen Termins in der Vorschau (Reihenfolge und Farben: VORSCHAU in Diagramme.jsx)
+const standVon = (t) => (t.vergeben ? 'beauftragt' : t.ampel === 'gelb' ? 'jetzt' : 'spaeter')
+
+// Offene Termine je Monat ab dem laufenden Monat nach Stand; eine Säule öffnet die Vorschau dieses Monats
+function Vorschau({ termine, heute, vorwarnung, ziel }) {
+  const jetzt = new Date()
+  const monate = Array.from({ length: 12 }, (_, i) => ({
+    monat: isoDatum(new Date(jetzt.getFullYear(), jetzt.getMonth() + i, 1)).slice(0, 7),
+    beauftragt: 0,
+    jetzt: 0,
+    spaeter: 0,
+  }))
+  const index = new Map(monate.map((m) => [m.monat, m]))
+  for (const t of termine) {
+    const m = t.status === 'offen' && t.faellig_am >= heute && index.get(t.faellig_am.slice(0, 7))
+    if (m) m[standVon(t)]++
+  }
+  const s = monate.reduce((a, m) => ({ b: a.b + m.beauftragt, j: a.j + m.jetzt, x: a.x + m.spaeter }), { b: 0, j: 0, x: 0 })
+  const gesamt = s.b + s.j + s.x
+  return (
+    <>
+      <p className="leise">
+        {gesamt === 0
+          ? 'In den nächsten 12 Monaten ist für diese Auswahl nichts fällig.'
+          : `${mehrzahl(gesamt, 'Termin ist', 'Termine sind')} fällig: ${s.b} beauftragt, ${s.j} jetzt zu beauftragen, ${s.x} vor Beginn der Vorwarnzeit. Eine Säule öffnet die Termine dieses Monats.`}
+      </p>
+      <Monatssaeulen
+        monate={monate}
+        segmente={VORSCHAU}
+        kopf="Fällig im"
+        titel={(m) => `Fällig im ${monatsname(m.monat, true)}`}
+        spalte={{ titel: 'Nicht beauftragt', wert: (m) => m.jetzt + m.spaeter }}
+        leer="In den nächsten 12 Monaten ist für diese Auswahl nichts fällig."
+        to={(m) => (m.beauftragt + m.jetzt + m.spaeter > 0 ? ziel(m.monat) : null)}
+        marke={vorwarnung < 12 ? { index: vorwarnung, text: `← Ihre Vorwarnzeit: ${vorwarnung} Monate` } : null}
+      />
+    </>
+  )
+}
+
+// Altersklasse eines überfälligen Termins (Grenzen wie kennzahlen.ALTERSGRENZEN im Backend)
+const alterVon = (t) => ALTER.find((a) => a.schluessel === (-t.rest_tage <= 30 ? 'bis30' : -t.rest_tage <= 90 ? 'bis90' : 'ueber90'))
+
+// Die ältesten überfälligen Termine; die Anlage führt zur Anlagenseite
+function UeberfaelligKurz({ rot, basis }) {
+  if (rot.length === 0) return <div className="leer">✓ In der gewählten Auswahl ist nichts überfällig.</div>
+  const gezeigt = rot.slice(0, 8)
+  return (
+    <>
+      <p className="leise">
+        {rot.length > gezeigt.length ? `Die ${gezeigt.length} ältesten von ${rot.length} überfälligen Terminen.` : `${mehrzahl(rot.length, 'überfälliger Termin', 'überfällige Termine')}, älteste zuerst.`}
+      </p>
+      <div className="tabelle-wrapper">
+        <table>
+          <thead><tr><th>Seit</th><th>Anlage und Leistung</th></tr></thead>
+          <tbody>
+            {gezeigt.map((t) => {
+              const alter = alterVon(t)
+              return (
+                <tr key={t.id}>
+                  <td className="text-rot" style={{ whiteSpace: 'nowrap' }} title={`Altersklasse: ${alter.name}`}>
+                    <span className={`diagramm__farbe diagramm__farbe--${alter.klasse}`} /> {mehrzahl(-t.rest_tage, 'Tag', 'Tagen')}
+                  </td>
+                  <td>
+                    <Link to={`${basis}/anlagen/${t.anlage_slug}`}>{t.anlage}</Link>
+                    <div className="leise">
+                      {t.art === 'sv_pruefung' ? <strong>{ART[t.art]}</strong> : ART[t.art]} · Frist {datum(t.faellig_am)} · {vergabeText(t)}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+// North Star des Projekts: Berichte, die PROOFM ohne Rückfrage zugeordnet hat
+function Zuordnung({ northstar }) {
+  const wochen = wochenAus(northstar.wochen)
+  const auto = wochen.reduce((s, w) => s + w.auto, 0)
+  const gesamt = wochen.reduce((s, w) => s + w.auto + w.rest, 0)
+  return (
+    <section className="karte">
+      <h2>
+        Automatisch zugeordnete Berichte je Kalenderwoche
+        <InfoTipp text="Berichte, die PROOFM ohne Rückfrage einem Termin zugeordnet hat. Zentrale Erfolgskennzahl des Projekts (North Star)." />
+      </h2>
+      <p className="leise">
+        {gesamt === 0 ? 'In den letzten 8 Wochen ist kein Bericht eingegangen.' : `${auto} von ${mehrzahl(gesamt, 'Bericht', 'Berichten')} der letzten 8 Wochen wurden ohne Rückfrage zugeordnet.`}{' '}
+        {northstar.automatisierungsgrad !== null && `Seit Beginn ${northstar.automatisierungsgrad} % der zugeordneten Berichte.`}
+      </p>
+      <Wochenchart wochen={wochen} />
+    </section>
   )
 }
 
@@ -130,16 +252,8 @@ export function Segmente({ titel, wert, optionen, onWahl }) {
 }
 
 function ObjektKopf({ kontext, prueffaelle }) {
-  const navigate = useNavigate()
   const objekt = kontext.objekte.find((o) => o.id === kontext.objekt.id)
-  async function loeschen() {
-    if (!confirm(`Objekt "${objekt.name}" mit allen Anlagen, Terminen und Berichten löschen?`)) return
-    await api(`/api/objekte/${objekt.id}`, { method: 'DELETE' })
-    kontext.aktualisieren()
-    navigate(`${kontext.session.heim}/uebersicht`)
-  }
   if (!objekt) return null
-  const istLeitung = kontext.session.user?.rolle !== 'objektleitung'
   return (
     <>
       {prueffaelle > 0 && <PrueffallBanner kontext={kontext} anzahl={prueffaelle} />}
@@ -153,7 +267,6 @@ function ObjektKopf({ kontext, prueffaelle }) {
         <div className="zeile">
           <Link className="btn" to={baueAdresse(kontext.basis, 'nachweise', 'eingang')}>Protokoll hochladen</Link>
           <Link className="btn" to={baueAdresse(kontext.basis, 'anlagen', 'lv-import')}>LV einlesen</Link>
-          {istLeitung && <button className="btn btn--gefahr" onClick={loeschen}>Objekt löschen</button>}
         </div>
       </div>
     </>

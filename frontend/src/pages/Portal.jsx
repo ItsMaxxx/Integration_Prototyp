@@ -7,12 +7,13 @@ import './Portal.css'
 
 const FORMATE = '.pdf,.txt,.png,.jpg,.jpeg'
 
-// Upload-Seite für Betriebe: kein Login, kein Einblick in Fristen oder andere Berichte.
+// Upload-Seite für Betriebe: Anmeldung mit dem Zugangscode der eigenen Firma, kein Einblick in Fristen oder andere
+// Berichte. Der Code bleibt nur in dieser Seite (nicht im Browser gespeichert) und geht mit jedem Upload mit.
 // Nach dem Upload je Datei eine Eingangsnummer und der Check der Pflichtangaben; Fehlendes lässt sich nachreichen.
 export default function Portal() {
   const { token } = useParams()
   const [objekt, setObjekt] = useState(undefined)
-  const [absender, setAbsender] = useState('')
+  const [zugang, setZugang] = useState(null) // { code, firma }
   const [laedt, setLaedt] = useState(false)
   const [fehler, setFehler] = useState('')
   const [ergebnisse, setErgebnisse] = useState(null)
@@ -25,10 +26,10 @@ export default function Portal() {
     setLaedt(true)
     setFehler('')
     const form = new FormData()
-    form.append('absender', absender)
     dateien.forEach((d) => form.append('dateien', d))
-    const antwort = await api(`/api/portal/${token}/upload`, { method: 'POST', form })
+    const antwort = await api(`/api/portal/${token}/upload`, { method: 'POST', form, headers: { 'X-Zugangscode': zugang.code } })
     setLaedt(false)
+    if (antwort._status === 403) setZugang(null)
     if (antwort.ergebnisse) setErgebnisse(antwort.ergebnisse)
     else setFehler(antwort.message)
   }
@@ -41,6 +42,8 @@ export default function Portal() {
         <div className="portal__logo"><span className="portal__haken">✓</span> PROOFM · Upload für Betriebe</div>
         {objekt === null ? (
           <div className="meldung meldung--fehler">Dieser Upload-Link ist ungültig oder abgelaufen.</div>
+        ) : !zugang ? (
+          <Anmeldung token={token} objekt={objekt} fehler={fehler} onAngemeldet={(z) => { setFehler(''); setZugang(z) }} />
         ) : (
           <>
             <div>
@@ -49,7 +52,7 @@ export default function Portal() {
             </div>
             {ergebnisse ? (
               <>
-                {ergebnisse.map((e, i) => <Eingang key={e.eingangsnummer || i} ergebnis={e} token={token} />)}
+                {ergebnisse.map((e, i) => <Eingang key={e.eingangsnummer || i} ergebnis={e} token={token} code={zugang.code} />)}
                 <p className="leise">Bitte notieren Sie die Eingangsnummer und nennen Sie sie bei Rückfragen.</p>
                 <div className="zeile">
                   <button className="btn" onClick={() => setErgebnisse(null)}>Weiteren Bericht hochladen</button>
@@ -57,11 +60,11 @@ export default function Portal() {
               </>
             ) : (
               <>
-                <p>Laden Sie hier Ihre Wartungs- und Prüfberichte für dieses Objekt hoch. Ein Konto ist nicht nötig, die Zuordnung übernimmt PROOFM.</p>
-                <label>
-                  Ihr Name oder Ihre Firma
-                  <input value={absender} onChange={(e) => setAbsender(e.target.value)} placeholder="z. B. Elektro Schwerer GmbH" />
-                </label>
+                <p>Laden Sie hier Ihre Wartungs- und Prüfberichte für dieses Objekt hoch. Die Zuordnung zum Termin übernimmt PROOFM.</p>
+                <p className="zeile">
+                  <span>Angemeldet als <strong>{zugang.firma}</strong></span>
+                  <button type="button" className="btn btn--klein" onClick={() => { setZugang(null); setErgebnisse(null) }}>Abmelden</button>
+                </p>
                 {fehler && <div className="meldung meldung--fehler" role="alert">{fehler}</div>}
                 <UploadZone
                   mehrere
@@ -83,7 +86,39 @@ export default function Portal() {
 
 const ANGABEN = [['pruefer', 'Prüfer'], ['datum', 'Prüfdatum'], ['unterschrift', 'Unterschrift'], ['messgeraet', 'Messgerät und Kalibrierung']]
 
-function Eingang({ ergebnis, token }) {
+// Anmeldung mit dem Zugangscode, den die Objektleitung der Firma gegeben hat
+function Anmeldung({ token, objekt, fehler, onAngemeldet }) {
+  const [code, setCode] = useState('')
+  const [meldung, setMeldung] = useState(fehler)
+  const [laeuft, setLaeuft] = useState(false)
+  async function anmelden(e) {
+    e.preventDefault()
+    setLaeuft(true)
+    const antwort = await api(`/api/portal/${token}/anmelden`, { method: 'POST', body: { code } })
+    setLaeuft(false)
+    if (antwort.success) onAngemeldet({ code, firma: antwort.firma })
+    else setMeldung(antwort.message)
+  }
+  return (
+    <>
+      <div>
+        <h1>Prüfbericht hochladen</h1>
+        <p className="untertitel">{objekt.name}{objekt.adresse ? `, ${objekt.adresse}` : ''}</p>
+      </div>
+      <form className="portal__anmeldung" onSubmit={anmelden}>
+        <p>Bitte melden Sie sich mit dem Zugangscode Ihrer Firma an. Den Code erhalten Sie von der Objektleitung; er gilt nur für dieses Objekt. Groß- und Kleinschreibung und Sonderzeichen zählen.</p>
+        <label>
+          Zugangscode
+          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="12 Zeichen, z. B. aB3#kP9!mQ2x" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
+        </label>
+        {meldung && <div className="meldung meldung--fehler" role="alert">{meldung}</div>}
+        <button className="btn btn--primaer" disabled={laeuft || !code.trim()}>{laeuft ? 'Wird geprüft …' : 'Anmelden'}</button>
+      </form>
+    </>
+  )
+}
+
+function Eingang({ ergebnis, token, code }) {
   const [angaben, setAngaben] = useState(ergebnis.pflichtangaben)
   const [status, setStatus] = useState(null)
   const eingabe = useRef(null)
@@ -97,7 +132,7 @@ function Eingang({ ergebnis, token }) {
     setStatus({ laedt: true })
     const form = new FormData()
     form.append('datei', datei)
-    const antwort = await api(`/api/portal/${token}/nachreichen/${ergebnis.eingangsnummer}`, { method: 'POST', form })
+    const antwort = await api(`/api/portal/${token}/nachreichen/${ergebnis.eingangsnummer}`, { method: 'POST', form, headers: { 'X-Zugangscode': code } })
     if (antwort.success) setAngaben(antwort.pflichtangaben)
     setStatus(antwort.success ? { text: `✓ ${datei.name} ist angehängt.` } : { fehler: true, text: antwort.message })
   }

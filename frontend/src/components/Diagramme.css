@@ -15,6 +15,13 @@
 .diagramm__farbe--alter-ueber90 { background: var(--diagramm-alter-ueber90); }
 .diagramm__farbe--alter-bis90 { background: var(--diagramm-alter-bis90); }
 .diagramm__farbe--alter-bis30 { background: var(--diagramm-alter-bis30); }
+/* Vorschau: Stand der offenen Termine; Schraffur als zweites Merkmal neben Gelb */
+.diagramm__farbe--beauftragt { background: var(--gruen); }
+.diagramm__farbe--jetzt { background: repeating-linear-gradient(45deg, var(--gelb) 0 4px, #c99a2e 4px 6px); }
+.diagramm__farbe--spaeter { background: #5b7690; }
+/* Zuordnung je Kalenderwoche */
+.diagramm__farbe--auto { background: #8fb8dc; }
+.diagramm__farbe--rest { background: #5b7690; }
 
 .diagramm__kopf { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
 .diagramm__legende { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.82rem; color: #c4d3e0; }
@@ -78,6 +85,10 @@
 .saeulen__segment { display: block; min-height: 2px; }
 .saeulen__segment:first-child { border-radius: 4px 4px 0 0; }
 .saeulen__tooltip-ort { position: absolute; top: 0; z-index: 3; pointer-events: none; }
+.saeulen__marke { position: absolute; top: -1.3rem; bottom: 0; border-left: 2px dashed rgba(245, 196, 81, 0.7); pointer-events: none; }
+.saeulen__marke span { position: absolute; top: -0.1rem; left: 0.4rem; font-size: 0.75rem; color: #f5d68a; white-space: nowrap; }
+.saeulen__marke--links span { left: auto; right: 0.4rem; }
+.saeulen:has(.saeulen__marke) { margin-top: 1.4rem; }
 .saeulen__achse { display: grid; grid-template-columns: repeat(var(--spalten), 1fr); margin-top: 0.35rem; }
 .saeulen__achse span { text-align: center; font-size: 0.75rem; color: var(--text-leise); white-space: nowrap; }
 

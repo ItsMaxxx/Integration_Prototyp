@@ -50,7 +50,7 @@ export default function Anlage({ kontext }) {
         <Stammdaten anlage={anlage} onGespeichert={() => { laden(); kontext.aktualisieren() }} />
         <div className="seite" style={{ padding: 0 }}>
           {anlage.leistungen.map((l) => (
-            <Leistung key={l.id} leistung={l} standard={standard} onGeaendert={laden} />
+            <Leistung key={l.id} leistung={l} standard={standard} basis={kontext.basis} onGeaendert={laden} />
           ))}
           <Nachweise anlage={anlage} kontext={kontext} />
         </div>
@@ -109,7 +109,7 @@ function Stammdaten({ anlage, onGespeichert }) {
   )
 }
 
-function Leistung({ leistung, standard, onGeaendert }) {
+function Leistung({ leistung, standard, basis, onGeaendert }) {
   const naechster = leistung.termine.find((t) => t.status === 'offen')
   const eigene = leistung.vorwarnung_tage === null ? null : Math.round(leistung.vorwarnung_tage / 30)
   const persoenlich = leistung.art === 'wartung' && standard.vorwarnungWartungMonate ? standard.vorwarnungWartungMonate : standard.vorwarnungMonate
@@ -121,7 +121,7 @@ function Leistung({ leistung, standard, onGeaendert }) {
 
   let erklaerung = 'Kein offener Termin.'
   if (naechster) {
-    if (naechster.ampel === 'rot') erklaerung = `Seit ${-naechster.rest_tage} Tagen überfällig. Bitte Nachweis anfordern oder hochladen.`
+    if (naechster.ampel === 'rot') erklaerung = <>Seit {-naechster.rest_tage} Tagen überfällig. Bitte Nachweis anfordern oder <Link to={baueAdresse(basis, 'nachweise', 'eingang')}>hochladen</Link>.</>
     else if (naechster.vergeben) erklaerung = `Vergeben (${vergabeText(naechster)}), deshalb keine Vorwarnung.`
     else if (naechster.ampel === 'gelb') erklaerung = `Gelb seit ${datum(naechster.warn_ab)}. Die Leistung ist noch nicht vergeben, also jetzt beauftragen.`
     else erklaerung = `Wird gelb am ${datum(naechster.warn_ab)}, falls bis dahin niemand beauftragt ist.`

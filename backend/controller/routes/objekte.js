@@ -12,7 +12,10 @@ const router = express.Router();
 
 // API-Endpunkt: alle sichtbaren Objekte mit Ampel + Nachweisquote, optional ?einheitId=
 router.get("/api/objekte", requireAuth, mitSicht, (req, res) => {
-  res.json({ success: true, objekte: objektModel.listeMitKennzahlen(req.objektIds, vorwarnungFuer(req)) });
+  const objekte = objektModel.listeMitKennzahlen(req.objektIds, vorwarnungFuer(req));
+  // Den Upload-Link (portal_token) bekommt nur die Objektleitung; die Leitung braucht ihn nicht
+  const mitLink = req.session.user.rolle === "objektleitung";
+  res.json({ success: true, objekte: mitLink ? objekte.map((o) => ({ ...o, portal_token: db.getPortalToken(o.id) })) : objekte });
 });
 
 // API-Endpunkt: Objekt anlegen (nur Bereichsleitung)

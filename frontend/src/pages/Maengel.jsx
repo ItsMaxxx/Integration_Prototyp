@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, datum, euro } from '../api'
 import { baueAdresse, mitSicht } from '../lib/adresse'
 import { MANGEL_STUFEN, mangelStatusText } from '../begriffe'
-import { Objektfilter, gewaehltesObjekt, useFilter } from '../components/Leitung'
+import { Objektfilter, gewaehltesObjekt, mehrzahl, useFilter } from '../components/Leitung'
 import './Maengel.css'
 
 const FILTER = {
@@ -18,6 +18,13 @@ const KATEGORIEN = ['ohne Einstufung', 'geringer Mangel', 'erheblicher Mangel', 
 const heute = () => new Date().toISOString().slice(0, 10)
 export const istErheblich = (m) => m.kategorie === 'erheblicher Mangel'
 export const istUeberfaellig = (m) => m.frist && m.frist < heute() && !['behoben', 'freimeldung', 'nachpruefung'].includes(m.status)
+
+// Zählsatz über der Liste, nur aus den geladenen Mängeln
+function zaehlsatz(liste) {
+  const ueberfaellig = liste.filter(istUeberfaellig).length
+  const satz = mehrzahl(liste.length, 'Mangel', 'Mängel')
+  return ueberfaellig ? `${satz}, davon ${ueberfaellig} mit überschrittener Frist.` : `${satz}, keiner mit überschrittener Frist.`
+}
 
 export function MangelChip({ status }) {
   const stufe = MANGEL_STUFEN.findIndex(([id]) => id === status)
@@ -62,6 +69,7 @@ export default function Maengel({ kontext }) {
       ) : (
         <div className="maengel">
           <nav className="maengel__liste" aria-label={filter.titel}>
+            <p className="leise">{zaehlsatz(liste)}</p>
             {liste.map((m) => (
               <Link key={m.id} to={adresse(m)} className={`mangel-eintrag ${m.id === aktuell?.id ? 'mangel-eintrag--aktiv' : ''}`} aria-current={m.id === aktuell?.id ? 'true' : undefined}>
                 <strong>{m.beschreibung}</strong>
@@ -69,7 +77,7 @@ export default function Maengel({ kontext }) {
                 <span className="zeile">
                   <MangelChip status={m.status} />
                   {m.wartet_auf_leitung && <span className="chip chip--gelb">wartet auf Leitung</span>}
-                  {m.frist && <span className={istUeberfaellig(m) ? 'text-rot' : 'leise'}>bis {datum(m.frist)}</span>}
+                  {m.frist && <span className={istUeberfaellig(m) ? 'text-rot' : 'leise'}>bis {datum(m.frist)}{istUeberfaellig(m) && ' · überfällig'}</span>}
                 </span>
               </Link>
             ))}
@@ -154,7 +162,7 @@ function Mangel({ id, kontext, onGeaendert }) {
           {[
             ['Objekt', mangel.objekt_name],
             ['Verantwortlich', mangel.verantwortlich || 'noch offen'],
-            ['Frist zur Behebung', datum(mangel.frist)],
+            ['Frist zur Behebung', istUeberfaellig(mangel) ? <>{datum(mangel.frist)} <span className="text-rot">· überfällig</span></> : datum(mangel.frist)],
             ['Einstufung', mangel.kategorie || 'noch offen'],
             ['Angebotssumme', euro(mangel.angebot_eur)],
           ].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
@@ -169,6 +177,7 @@ function Mangel({ id, kontext, onGeaendert }) {
             <label>
               Frist zur Behebung
               <input type="date" defaultValue={mangel.frist || ''} onBlur={(e) => e.target.value !== (mangel.frist || '') && aendere({ frist: e.target.value })} />
+              {istUeberfaellig(mangel) && <span className="text-rot">überfällig</span>}
             </label>
             <label>
               Einstufung

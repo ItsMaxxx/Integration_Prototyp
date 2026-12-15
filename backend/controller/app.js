@@ -10,6 +10,7 @@ dotenv.config({ path: path.resolve(__dirname, "../../.env"), override: false, qu
 // override: false -> Variablen aus docker-compose (environment) haben Vorrang vor der .env
 
 import { checkAllEnv } from "./lib/env.js";
+import { hostVon } from "./lib/oberflaeche.js";
 if (checkAllEnv()) {
   throw new Error("Fehlende oder ungültige ENV-Variablen in der .env-Datei.");
 }
@@ -47,14 +48,34 @@ seedDemo();
 seedDemoRollen();
 
 const app = express();
+
+// Schreibende Anfragen nur von der eigenen Adresse. Browser senden bei POST, PUT, PATCH und DELETE den Kopf Origin;
+// passt er nicht zum Host, kommt die Anfrage von einer fremden Seite (Cross-Site Request Forgery).
+function nurEigeneSeite(req, res, next) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+  const origin = req.get("origin");
+  if (!origin) return next();
+  let hostname = null;
+  try {
+    hostname = new URL(origin).hostname;
+  } catch {
+    // „null“ oder unlesbar: abweisen
+  }
+  if (hostname && hostname === hostVon(req)) return next();
+  res.status(403).json({ success: false, message: "Anfrage von einer fremden Seite abgewiesen." });
+}
 const port = process.env.APP_PORT;
 
-// Hinter nginx: echte Client-IP für das Rate-Limiting
-app.set("trust proxy", 1);
+// Hinter nginx: echte Client-IP für das Rate-Limiting. TRUST_PROXY = Zahl der Proxys davor (docker-compose: 1, mit einem
+// weiteren Proxy für HTTPS davor: 2). Ohne Proxy bleibt es aus, sonst könnte jeder per X-Forwarded-For eine neue Adresse
+// vortäuschen und die Sperren für Fehlversuche umgehen.
+const proxys = Number(process.env.TRUST_PROXY) || 0;
+if (proxys > 0) app.set("trust proxy", proxys);
+app.disable("x-powered-by");
 
-// Middleware, um JSON-Daten aus dem Frontend lesen zu können
+// Nur JSON (und Multipart für Uploads): Ein Formular einer fremden Seite kommt so gar nicht erst an
 app.use(express.json({ limit: "2mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(nurEigeneSeite);
 app.use(sessionMiddleware);
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
@@ -80,6 +101,9 @@ app.use("/api", (req, res) => res.status(404).json({ success: false, message: "E
 
 // Letzte Absicherung: unerwartete Fehler als JSON statt Stacktrace
 app.use((err, req, res, next) => {
+  // Unlesbares JSON oder zu großer Rumpf: Fehler der Anfrage, nicht des Servers
+  if (err.type === "entity.parse.failed") return res.status(400).json({ success: false, message: "Die Anfrage ist kein gültiges JSON." });
+  if (err.type === "entity.too.large") return res.status(413).json({ success: false, message: "Die Anfrage ist zu groß." });
   console.error(styleText("red", "Unerwarteter Fehler: " + err.message));
   res.status(500).json({ success: false, message: "Interner Serverfehler." });
 });

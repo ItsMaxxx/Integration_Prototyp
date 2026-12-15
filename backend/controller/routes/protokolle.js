@@ -1,10 +1,9 @@
 "use strict";
 
 import express from "express";
-import fs from "fs";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { requireObjektleitung, requireZugriff, mitSicht } from "../middleware/zugriff.js";
-import { protokollUpload, handleUpload } from "../lib/upload.js";
+import { protokollUpload, handleUpload, sendeDatei, entferneUploads } from "../lib/upload.js";
 import * as protokollModel from "../../model/protokollModel.js";
 import * as db from "../../model/database.js";
 
@@ -51,21 +50,13 @@ router.post(
 // API-Endpunkt: Originaldatei anzeigen (Nachweis gegenüber dem Auftraggeber)
 router.get("/api/protokolle/:id/datei", requireAuth, requireZugriff("protokoll"), (req, res) => {
   const protokoll = db.getProtokollById(Number(req.params.id));
-  if (!protokoll || !fs.existsSync(protokoll.pfad)) {
-    return res.status(404).json({ success: false, message: "Datei nicht gefunden." });
-  }
-  res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(protokoll.dateiname)}`);
-  if (protokoll.mimetype) res.type(protokoll.mimetype);
-  res.sendFile(protokoll.pfad);
+  sendeDatei(res, protokoll?.pfad, protokoll?.dateiname);
 });
 
 // API-Endpunkt: nachgereichte Seite anzeigen
 router.get("/api/anhaenge/:id/datei", requireAuth, requireZugriff("anhang"), (req, res) => {
   const anhang = db.getAnhangById(Number(req.params.id));
-  if (!fs.existsSync(anhang.pfad)) return res.status(404).json({ success: false, message: "Datei nicht gefunden." });
-  res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(anhang.dateiname)}`);
-  if (anhang.mimetype) res.type(anhang.mimetype);
-  res.sendFile(anhang.pfad);
+  sendeDatei(res, anhang?.pfad, anhang?.dateiname);
 });
 
 // API-Endpunkt: Zuordnung bestätigen/korrigieren (Human-in-the-Loop)
@@ -91,7 +82,7 @@ router.delete("/api/protokolle/:id", requireAuth, requireObjektleitung, requireZ
   const dateien = [protokoll.pfad, ...db.getAnhaenge(id).map((a) => a.pfad)];
   protokollModel.aufheben(id);
   db.deleteProtokoll(id);
-  dateien.forEach((pfad) => fs.rm(pfad, { force: true }, () => {}));
+  entferneUploads({ files: dateien.map((pfad) => ({ path: pfad })) });
   res.json({ success: true });
 });
 

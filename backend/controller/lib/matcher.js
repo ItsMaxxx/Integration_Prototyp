@@ -74,7 +74,7 @@ function zuIso(m) {
 
 function findePositionsnummern(text) {
   const treffer = new Set();
-  const re = /(?:LV[-\s]?)?pos(?:ition)?\.?\s*(?:nr\.?)?\s*[:#]?\s*(\d{1,3}(?:\.\d{1,3}){1,3})/gi;
+  const re = /(?:LV[-\s]?)?pos(?:ition)?\.?[\s:#]{0,6}(?:nr\.?[\s:#]{0,6})?(\d{1,3}(?:\.\d{1,3}){1,3})/gi;
   let m;
   while ((m = re.exec(text)) !== null) treffer.add(m[1]);
   return [...treffer];

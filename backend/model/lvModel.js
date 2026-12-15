@@ -8,6 +8,10 @@ import { extrahiereText, leseTabelle } from "../controller/lib/textExtract.js";
 import { parseTabelle, parseText, vervollstaendige, gruppiereAnlagen } from "../controller/lib/lvParser.js";
 import { ordneAnlagenZu } from "./anlageModel.js";
 import * as claude from "../controller/lib/claude.js";
+import { darfZuweisen } from "./nachunternehmerModel.js";
+
+// Mehr Leistungen hat kein LV eines Objekts; die Grenze verhindert, dass eine Anfrage den Server minutenlang belegt
+const MAX_POSITIONEN = 500;
 
 // Schritt 1: LV einlesen und Positionen vorschlagen (noch nichts übernehmen)
 export async function analysiere(objektId, datei) {
@@ -66,13 +70,22 @@ export async function analysiere(objektId, datei) {
   }
 }
 
-// Schritt 2: geprüfte Positionen übernehmen und Jahresplan erzeugen
-export function uebernehmen(objektId, lvDokumentId, positionen) {
+// Schritt 2: geprüfte Positionen übernehmen und Jahresplan erzeugen.
+// objektIds: Sicht der Person; Firmen werden nur zugewiesen, wenn sie darin vorkommen (nachunternehmerModel.darfZuweisen).
+export function uebernehmen(objektId, lvDokumentId, positionen, objektIds = [objektId]) {
   try {
     const objekt = db.getObjektById(objektId);
     if (!objekt) return { success: false, message: "Objekt nicht gefunden." };
     if (!Array.isArray(positionen) || positionen.length === 0) {
       return { success: false, message: "Keine Positionen zum Übernehmen." };
+    }
+    if (positionen.length > MAX_POSITIONEN) return { success: false, message: `Höchstens ${MAX_POSITIONEN} Leistungen auf einmal.` };
+    if (positionen.some((p) => !p || typeof p !== "object")) return { success: false, message: "Die Leistungen sind unvollständig." };
+    if (lvDokumentId && !db.getLvDokumenteByObjekt(objektId).some((d) => d.id === lvDokumentId)) {
+      return { success: false, message: "Dieses LV gehört nicht zu diesem Objekt." };
+    }
+    if (positionen.some((p) => p.nachunternehmerId && !darfZuweisen(p.nachunternehmerId, objektIds))) {
+      return { success: false, message: "Eine gewählte Firma arbeitet nicht in Ihren Objekten." };
     }
 
     let versatz = db.getPositionenByObjekt(objektId).length;
@@ -92,8 +105,8 @@ export function uebernehmen(objektId, lvDokumentId, positionen) {
           anlageId: anlageIds[i],
           lvDokumentId: lvDokumentId || null,
           letzteDurchfuehrungAm: gueltigesDatum(roh.letzteDurchfuehrungAm),
-          kostenstelle: roh.kostenstelle || null,
-          nachunternehmerId: roh.nachunternehmerId || null,
+          kostenstelle: String(roh.kostenstelle || "").trim().slice(0, 60) || null,
+          nachunternehmerId: Number(roh.nachunternehmerId) || null,
         });
         anzahlPositionen++;
         anzahlTermine += erzeugeTermine(
@@ -120,6 +133,8 @@ export function uebernehmen(objektId, lvDokumentId, positionen) {
 
 const anzahl = (n, eins, mehrere) => `${n} ${n === 1 ? eins : mehrere}`;
 
+// Nur echte Kalendertage im Format JJJJ-MM-TT (kein 2026-02-31)
 function gueltigesDatum(wert) {
-  return typeof wert === "string" && /^\d{4}-\d{2}-\d{2}$/.test(wert) ? wert : null;
+  if (typeof wert !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(wert)) return null;
+  return new Date(`${wert}T00:00:00Z`).toISOString().slice(0, 10) === wert ? wert : null;
 }

@@ -44,7 +44,7 @@ export const BEGRIFFE = {
   },
   uploadSeite: {
     name: 'Upload-Seite für Betriebe',
-    erklaerung: 'Link für externe Firmen. Sie laden damit ohne Konto Berichte für dieses Objekt hoch und sehen keine Fristen oder Preise.',
+    erklaerung: 'Link für externe Firmen. Jede Firma meldet sich dort mit ihrem eigenen Zugangscode an, den Sie unter Nachweise › Upload-Seite für Betriebe erzeugen und sperren. Firmen sehen keine Fristen oder Preise.',
   },
 }
 

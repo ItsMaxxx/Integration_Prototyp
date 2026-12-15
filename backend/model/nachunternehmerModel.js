@@ -8,6 +8,13 @@ import * as db from "./database.js";
 
 const istSichtbar = (n) => n.eigene > 0 || n.gesamt === 0;
 
+// Vergeben (an eine Leistung, als Zugangscode) lässt sich nur eine Firma, deren Kontakte die Person ohnehin sieht.
+// Sonst würde eine fremde Firma durch die Zuweisung zur „eigenen“, und ihre Kontakte und Konditionen lägen offen.
+export const darfZuweisen = (id, objektIds) => {
+  const firma = db.getNachunternehmerMitEinsatz(objektIds).find((n) => n.id === Number(id));
+  return Boolean(firma && istSichtbar(firma));
+};
+
 // Alle Firmen, weil jede bei der Vergabe wählbar ist; von fremden nur der Name
 export const liste = (objektIds) =>
   db.getNachunternehmerMitEinsatz(objektIds).map(({ gesamt, eigene, ...n }) =>
@@ -22,13 +29,25 @@ function sperre(id, objektIds) {
   return null;
 }
 
-export function anlegen(angaben) {
-  if (!angaben?.firma?.trim()) return { success: false, status: 400, message: "Firma fehlt." };
+// Nur Text, gekürzt; alles andere aus dem Rumpf wird ignoriert
+const text = (wert, laenge) => (typeof wert === "string" || typeof wert === "number" ? String(wert).trim().slice(0, laenge) || null : null);
+const bereinigt = (a) => ({
+  firma: text(a?.firma, 120),
+  ansprechpartner: text(a?.ansprechpartner, 120),
+  email: text(a?.email, 160),
+  telefon: text(a?.telefon, 60),
+  konditionen: text(a?.konditionen, 500),
+});
+
+export function anlegen(eingabe) {
+  const angaben = bereinigt(eingabe);
+  if (!angaben.firma) return { success: false, status: 400, message: "Firma fehlt." };
   return { success: true, id: db.insertNachunternehmer(angaben) };
 }
 
-export function aendern(id, angaben, objektIds) {
-  if (!angaben?.firma?.trim()) return { success: false, status: 400, message: "Firma fehlt." };
+export function aendern(id, eingabe, objektIds) {
+  const angaben = bereinigt(eingabe);
+  if (!angaben.firma) return { success: false, status: 400, message: "Firma fehlt." };
   const absage = sperre(id, objektIds);
   if (absage) return absage;
   db.updateNachunternehmer(id, angaben);

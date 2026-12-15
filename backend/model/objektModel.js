@@ -59,7 +59,8 @@ export function vorschauFuer({ objektIds, monate = 6, vorwarnungMonate = VORWARN
 export function anlegen({ name, adresse, auftraggeber, planStart, einheitId, slug, objektleitungId }, benutzer) {
   try {
     if (!name || !String(name).trim()) return { success: false, message: "Objektname fehlt." };
-    const start = planStart && /^\d{4}-\d{2}-\d{2}$/.test(planStart) ? planStart : ersterDesMonats();
+    const gueltig = typeof planStart === "string" && /^\d{4}-\d{2}-\d{2}$/.test(planStart) && new Date(`${planStart}T00:00:00Z`).toISOString().slice(0, 10) === planStart;
+    const start = gueltig ? planStart : ersterDesMonats();
     const bereich = bereichFuer(Number(einheitId) || null, benutzer);
     if (!bereich) return { success: false, message: "Für diesen Bereich haben Sie keinen Zugriff." };
     const leitung = Number(objektleitungId) || null;

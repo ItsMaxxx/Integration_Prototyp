@@ -144,7 +144,7 @@ function Fall({ kennung, kontext, onEntschieden, naechster }) {
                 </div>
                 <ul className="kandidat__gruende">
                   {(v.gruende || []).map((g, i) => (
-                    <li key={i} className={g.punkte < 0 ? 'kandidat__grund--gegen' : ''}>{g.punkte < 0 ? '✗' : '✓'} {g.text}</li>
+                    <li key={i} className={g.punkte < 0 || g.gegen ? 'kandidat__grund--gegen' : ''}>{g.punkte < 0 || g.gegen ? '✗' : '✓'} {g.text}</li>
                   ))}
                   {!(v.gruende || []).some((g) => g.merkmal === 'equipment' || g.merkmal === 'position') && <li className="leise">– keine Equipment-Nr., keine LV-Position</li>}
                 </ul>
@@ -193,6 +193,9 @@ function Fall({ kennung, kontext, onEntschieden, naechster }) {
 function warumUnsicher(kandidaten) {
   if (kandidaten.length === 0) return 'Der Bericht passt zu keiner Anlage dieses Objekts. Vielleicht gehört er zu einem anderen Objekt.'
   const [a, b] = kandidaten
+  // Upload-Seite: Der Bericht passt, aber die Leistung ist an eine andere Firma vergeben (protokollModel.verarbeite)
+  const firma = (a.gruende || []).find((g) => g.merkmal === 'firma')
+  if (firma && (!b || a.score - b.score >= 0.15)) return `Am besten passt ${a.anlage}. ${firma.text}; deshalb ordnet PROOFM ihn nicht selbst zu.`
   const ohneMerkmal = !kandidaten.some((v) => (v.gruende || []).some((g) => g.merkmal === 'equipment' || g.merkmal === 'position'))
   const merkmal = ohneMerkmal ? ' Er nennt keine Equipment-Nr. und keine LV-Position.' : ''
   if (b && a.score - b.score < 0.15) return `Der Bericht passt auf ${a.anlage} und ${b.anlage} fast gleich gut.${merkmal}`

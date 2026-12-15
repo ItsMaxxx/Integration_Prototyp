@@ -132,6 +132,20 @@ export function objektblatt(objektId) {
   };
 }
 
+// Kennzahlen eines Objekts für die Übersicht der Objektleitung: dieselben Werte wie im Objektblatt der Leitung,
+// gefiltert nach Gewerk und Leistung, dazu die Bilanz der letzten 12 Fälligkeitsmonate
+export function objektKennzahlen(objektId, filter = {}) {
+  const objekt = db.getObjektById(objektId);
+  const termine = db.getAlleTermine([objektId]);
+  const gefiltert = filtere(termine, filter);
+  return {
+    ziele: ziele(objekt.einheit_id),
+    kennzahlen: ueberblick(gefiltert),
+    bilanz: monatsbilanz(gefiltert, 12),
+    gewerke: gewerkeAus(termine),
+  };
+}
+
 // Nachweisquote je Monatsende: beim Bereich eine Reihe, bei der Niederlassung eine je Bereich und dazu die
 // Niederlassung gesamt (bei zehn Bereichen ist sie die Linie im Vordergrund). Dazu die Bilanz je Fälligkeitsmonat und
 // die überfälligen Termine je Objekt nach Altersklassen, mit denselben Filtern.
@@ -215,7 +229,6 @@ export function werMachtWas(objektIds) {
           objektPfad: objektPfad(o, einheiten),
           bereich: o.bereich_name,
           pfad: `${objektPfad(o, einheiten)}/anlagen/${p.anlage_slug}`,
-          portalToken: o.portal_token,
           anlage: p.anlage,
           art: p.art,
           leistung: p.leistung,

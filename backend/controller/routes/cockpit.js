@@ -7,11 +7,13 @@ import * as cockpitModel from "../../model/cockpitModel.js";
 import * as erinnerungModel from "../../model/erinnerungModel.js";
 import * as zugriffModel from "../../model/zugriffModel.js";
 import * as db from "../../model/database.js";
+import { slugify } from "../lib/slug.js";
 
 const router = express.Router();
 
+// Gewerk als Slug oder als Name (die Terminlisten führen den Namen in der Adresse); slugify lässt einen Slug unverändert
 const filterAus = (query) => ({
-  gewerk: query.gewerk && query.gewerk !== "alle" ? String(query.gewerk) : null,
+  gewerk: query.gewerk && query.gewerk !== "alle" ? slugify(query.gewerk) : null,
   leistung: ["sv", "wartung"].includes(query.leistung) ? query.leistung : null,
 });
 
@@ -34,6 +36,11 @@ router.get("/api/cockpit", requireAuth, requireEinheit(), (req, res) => {
 // API-Endpunkt: ein Objekt in Kennzahlen, ohne einzelne Anlagen und Termine (Objektblatt der Leitung)
 router.get("/api/objektblatt/:id", requireAuth, requireLeitung, requireZugriff("objekt"), (req, res) => {
   res.json({ success: true, ...cockpitModel.objektblatt(Number(req.params.id)) });
+});
+
+// API-Endpunkt: Kennzahlen eines Objekts für die Übersicht der Objektleitung. ?gewerk=<slug>&leistung=sv|wartung
+router.get("/api/objekte/:id/kennzahlen", requireAuth, requireZugriff("objekt"), (req, res) => {
+  res.json({ success: true, ...cockpitModel.objektKennzahlen(Number(req.params.id), filterAus(req.query)) });
 });
 
 // API-Endpunkt: hochgestufte Fälle (nur für Bereiche; die Niederlassung sieht keine Einzelfälle)

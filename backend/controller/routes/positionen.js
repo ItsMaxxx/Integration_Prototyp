@@ -4,6 +4,8 @@ import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { requireObjektleitung, requireZugriff } from "../middleware/zugriff.js";
 import * as db from "../../model/database.js";
+import { darfZuweisen } from "../../model/nachunternehmerModel.js";
+import { sichtbareObjekte } from "../../model/zugriffModel.js";
 
 const router = express.Router();
 
@@ -13,10 +15,14 @@ router.patch("/api/positionen/:id", requireAuth, requireObjektleitung, requireZu
   if (!["intern", "extern"].includes(verantwortung)) {
     return res.status(400).json({ success: false, message: "Verantwortung muss 'intern' oder 'extern' sein." });
   }
+  const firma = verantwortung === "extern" ? Number(nachunternehmerId) || null : null;
+  if (firma && !darfZuweisen(firma, sichtbareObjekte(req.session.user))) {
+    return res.status(403).json({ success: false, message: "Diese Firma arbeitet nicht in Ihren Objekten." });
+  }
   const geaendert = db.updatePositionDisposition(Number(req.params.id), {
     verantwortung,
-    kostenstelle: verantwortung === "intern" ? kostenstelle || null : null,
-    nachunternehmerId: verantwortung === "extern" ? Number(nachunternehmerId) || null : null,
+    kostenstelle: verantwortung === "intern" ? String(kostenstelle || "").trim().slice(0, 60) || null : null,
+    nachunternehmerId: firma,
   });
   res.status(geaendert ? 200 : 404).json({ success: Boolean(geaendert) });
 });

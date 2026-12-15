@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, datum } from '../api'
-import { baueAdresse } from '../lib/adresse'
+import { baueAdresse, mitSicht } from '../lib/adresse'
+import { mehrzahl } from '../components/Leitung'
 import { ART, BEGRIFFE, passtText } from '../begriffe'
 import UploadZone from '../components/UploadZone'
 import ProtokollTabelle from '../components/ProtokollTabelle'
+import PortalZugaenge from '../components/PortalZugaenge'
 import Prueffaelle from './Prueffaelle'
 import { UploadLink } from './Uebersicht'
 import './Nachweise.css'
@@ -13,30 +15,55 @@ import './Nachweise.css'
 export default function Nachweise({ kontext }) {
   if (kontext.unterseite === 'prueffaelle') return <Prueffaelle kontext={kontext} />
   if (kontext.unterseite === 'protokolle') {
-    return (
-      <div className="seite">
-        <div className="seite__kopf"><div><h1>Alle Berichte</h1><p className="untertitel">Alle eingegangenen Berichte, der neueste zuerst.</p></div></div>
-        <section className="karte">
-          <ProtokollTabelle sicht={kontext.sicht} objektId={kontext.objekt?.id} basis={kontext.basis} onAenderung={kontext.aktualisieren} />
-        </section>
-      </div>
-    )
+    return <AlleBerichte kontext={kontext} />
   }
   if (kontext.unterseite === 'upload-seite') {
     const objekte = kontext.objekt ? kontext.objekte.filter((o) => o.id === kontext.objekt.id) : kontext.objekte
     return (
       <div className="seite">
-        <div className="seite__kopf"><div><h1>{BEGRIFFE.uploadSeite.name}</h1><p className="untertitel">Je Objekt ein Link. Was dort hochgeladen wird, läuft direkt in die Zuordnung.</p></div></div>
+        <div className="seite__kopf">
+          <div>
+            <h1>{BEGRIFFE.uploadSeite.name}</h1>
+            <p className="untertitel">Je Objekt ein Link, dazu je Firma ein eigener Zugangscode. Berichte mit gültigem Code laufen in die Zuordnung; die Herkunft steht am Bericht.</p>
+          </div>
+        </div>
         {objekte.map((o) => (
           <section key={o.id} className="karte">
             <h2>{o.name}</h2>
             <UploadLink objekt={o} />
+            <PortalZugaenge objekt={o} bearbeiten={kontext.session.user?.rolle === 'objektleitung'} />
           </section>
         ))}
       </div>
     )
   }
   return <Eingang kontext={kontext} />
+}
+
+// Zählsatz: Berichte nach Art der Zuordnung
+function berichtZaehlsatz(liste) {
+  const n = (z) => liste.filter((p) => p.zuordnung === z).length
+  const offen = n('offen') ? `, ${n('offen')} noch ohne Zuordnung` : ''
+  return `${mehrzahl(liste.length, 'Bericht', 'Berichte')}: ${n('auto')} automatisch zugeordnet, ${n('manuell')} von Hand zugeordnet, ${n('pruefen')} zu prüfen${offen}.`
+}
+
+function AlleBerichte({ kontext }) {
+  const [protokolle, setProtokolle] = useState(null)
+  const laden = () => api(mitSicht('/api/protokolle', { sicht: kontext.sicht })).then((d) => setProtokolle(d.protokolle || []))
+  useEffect(() => { laden() }, [kontext.sicht])
+  const geaendert = () => {
+    laden()
+    kontext.aktualisieren()
+  }
+  return (
+    <div className="seite">
+      <div className="seite__kopf"><div><h1>Alle Berichte</h1><p className="untertitel">Alle eingegangenen Berichte, der neueste zuerst.</p></div></div>
+      <section className="karte">
+        {protokolle?.length > 0 && <p className="leise">{berichtZaehlsatz(protokolle)}</p>}
+        <ProtokollTabelle sicht={kontext.sicht} objektId={kontext.objekt?.id} basis={kontext.basis} onAenderung={geaendert} />
+      </section>
+    </div>
+  )
 }
 
 function Eingang({ kontext }) {

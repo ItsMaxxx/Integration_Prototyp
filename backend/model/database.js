@@ -170,7 +170,7 @@ export const upsertEinstellungen = (benutzerId, { vorwarnungMonate, vorwarnungWa
 // ---------------------------------------------------------------------------
 
 const OBJEKT_SELECT = `
-  SELECT o.id, o.einheit_id, o.objektleitung_id, o.name, o.slug, o.adresse, o.auftraggeber, o.plan_start, o.portal_token,
+  SELECT o.id, o.einheit_id, o.objektleitung_id, o.name, o.slug, o.adresse, o.auftraggeber, o.plan_start,
          e.name AS bereich_name, e.slug AS bereich_slug, b.name AS objektleitung_name
   FROM objekte o
   LEFT JOIN einheiten e ON e.id = o.einheit_id
@@ -184,6 +184,9 @@ export const getObjektById = (id) => db.prepare(`${OBJEKT_SELECT} WHERE o.id = ?
 export const getObjektBySlug = (einheitId, slug) => db.prepare(`${OBJEKT_SELECT} WHERE o.einheit_id = ? AND o.slug = ?`).get(einheitId, slug);
 
 export const getAnlageBySlug = (objektId, slug) => db.prepare(`SELECT * FROM anlagen WHERE objekt_id = ? AND slug = ?`).get(objektId, slug);
+
+// Der Upload-Link steht nicht in OBJEKT_SELECT: Nur die Objektleitung braucht ihn (routes/objekte.js)
+export const getPortalToken = (objektId) => db.prepare(`SELECT portal_token FROM objekte WHERE id = ?`).get(objektId)?.portal_token ?? null;
 
 export const getObjektByPortalToken = (token) =>
   db.prepare(`SELECT id, name, adresse, auftraggeber FROM objekte WHERE portal_token = ?`).get(token);
@@ -505,6 +508,49 @@ export const updatePflichtangaben = (id, pflichtangaben) =>
 // Upload-Seite: ein früherer Upload desselben Objekts, zu dem eine Seite nachgereicht wird
 export const getPortalProtokoll = (objektId, nummer) =>
   db.prepare(`SELECT * FROM protokolle WHERE objekt_id = ? AND nummer = ? AND quelle = 'portal'`).get(objektId, nummer);
+
+// Zugänge zur Upload-Seite (ein Zugangscode je Firma und Objekt, siehe portalModel.js)
+export const getPortalZugaenge = (objektId) =>
+  db
+    .prepare(
+      `SELECT z.nachunternehmer_id, n.firma, z.erstellt_am, b.name AS erstellt_von, z.gesperrt_am, z.zuletzt_genutzt
+       FROM portal_zugaenge z
+       JOIN nachunternehmer n ON n.id = z.nachunternehmer_id
+       LEFT JOIN benutzer b ON b.id = z.erstellt_von
+       WHERE z.objekt_id = ?
+       ORDER BY n.firma`,
+    )
+    .all(objektId);
+
+export const getAktivePortalZugaenge = (objektId) =>
+  db
+    .prepare(
+      `SELECT z.id, z.nachunternehmer_id, n.firma, z.code_salz, z.code_hash
+       FROM portal_zugaenge z JOIN nachunternehmer n ON n.id = z.nachunternehmer_id
+       WHERE z.objekt_id = ? AND z.gesperrt_am IS NULL`,
+    )
+    .all(objektId);
+
+// Neuer Code oder Erneuerung: ersetzt Salz und Hash und hebt eine Sperre auf
+export const setzePortalZugang = ({ objektId, nachunternehmerId, salz, hash, benutzerId }) =>
+  db
+    .prepare(
+      `INSERT INTO portal_zugaenge (objekt_id, nachunternehmer_id, code_salz, code_hash, erstellt_von) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (objekt_id, nachunternehmer_id) DO UPDATE SET
+         code_salz = excluded.code_salz, code_hash = excluded.code_hash, erstellt_von = excluded.erstellt_von,
+         erstellt_am = datetime('now'), gesperrt_am = NULL, zuletzt_genutzt = NULL`,
+    )
+    .run(objektId, nachunternehmerId, salz, hash, benutzerId ?? null);
+
+export const sperrePortalZugang = (objektId, nachunternehmerId) =>
+  db
+    .prepare(`UPDATE portal_zugaenge SET gesperrt_am = datetime('now') WHERE objekt_id = ? AND nachunternehmer_id = ? AND gesperrt_am IS NULL`)
+    .run(objektId, nachunternehmerId).changes;
+
+export const markierePortalZugangGenutzt = (id) =>
+  db.prepare(`UPDATE portal_zugaenge SET zuletzt_genutzt = datetime('now') WHERE id = ?`).run(id);
+
+export const getNachunternehmerById = (id) => db.prepare(`SELECT id, firma FROM nachunternehmer WHERE id = ?`).get(id);
 
 export const insertAnhang = ({ protokollId, dateiname, pfad, mimetype }) =>
   db.prepare(`INSERT INTO protokoll_anhaenge (protokoll_id, dateiname, pfad, mimetype) VALUES (?, ?, ?, ?)`).run(protokollId, dateiname, pfad, mimetype ?? null)

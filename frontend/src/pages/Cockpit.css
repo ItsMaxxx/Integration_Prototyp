@@ -61,3 +61,18 @@ a.matrix__zelle:hover { outline: 2px solid var(--text); outline-offset: -2px; te
 /* Knopf, der wie ein Link aussieht (setzt einen Filter) */
 .textknopf { font: inherit; text-align: left; padding: 0; border: 0; background: none; color: var(--blau); cursor: pointer; }
 .textknopf:hover { text-decoration: underline; }
+
+/* Kartenkopf mit Überschrift links und Umschalter rechts */
+.karte__kopfzeile { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; }
+.karte__kopfzeile h2 { margin: 0; }
+
+/* Sortierbare Spaltenköpfe */
+.sortierkopf { font: inherit; font-weight: inherit; color: inherit; text-align: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.sortierkopf:hover { color: var(--text); text-decoration: underline; }
+.sortierkopf--aktiv { color: var(--text); }
+.sortierkopf--aktiv::after { content: ' ▼'; font-size: 0.7em; }
+
+/* Anklickbare Monatszahl der Vorschau: Zeile und Fälligkeitsmonat werden in der Adresse gesetzt */
+.plan__monat { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border-radius: 5px; text-align: center; font-weight: 700; text-decoration: underline dotted; }
+.plan__monat.plan__luecke { color: var(--gelb); }
+.plan__monat[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }

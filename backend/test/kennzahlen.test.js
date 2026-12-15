@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gewerkMatrix, objektStand, puenktlichkeit, quoteVor, ueberblick, vergabeGesichert, verlauf } from "../controller/lib/kennzahlen.js";
+import { altersklassen, gewerkMatrix, monatsbilanz, objektStand, puenktlichkeit, quoteVor, ueberblick, vergabeGesichert, verlauf } from "../controller/lib/kennzahlen.js";
 import { kennzahlen } from "../controller/lib/plan.js";
 
 const HEUTE = "2026-12-12";
@@ -62,4 +62,26 @@ test("Pünktlichkeit: verspätet eingegangen zählt nicht, die schwächste Firma
     HEUTE,
   );
   assert.deepEqual(firmen.map((f) => [f.firma, f.prozent, f.termine, f.ueberfaellig]), [["B", 0, 2, 1], ["A", 100, 1, 0]]);
+});
+
+test("Monatsbilanz: je Fälligkeitsmonat fristgerecht, verspätet und fehlend; noch nicht Fälliges zählt nicht", () => {
+  const termine = [
+    bewiesen("2026-10-10", "2026-10-01"),
+    bewiesen("2026-10-20", "2026-11-05"),
+    termin("2026-10-25"),
+    termin("2026-12-05"),
+    termin("2026-12-20"),
+    bewiesen("2026-12-28", "2026-12-01"),
+  ];
+  const bilanz = monatsbilanz(termine, 3, HEUTE);
+  assert.deepEqual(bilanz.map((m) => m.monat), ["2026-10", "2026-11", "2026-12"]);
+  assert.deepEqual(bilanz[0], { monat: "2026-10", fristgerecht: 1, verspaetet: 1, fehlt: 1 });
+  assert.deepEqual(bilanz[1], { monat: "2026-11", fristgerecht: 0, verspaetet: 0, fehlt: 0 });
+  assert.deepEqual(bilanz[2], { monat: "2026-12", fristgerecht: 1, verspaetet: 0, fehlt: 1 });
+  assert.equal(ueberblick(termine, HEUTE).verspaetet, 1);
+});
+
+test("Altersklassen: Grenzen 30 und 90 Tage gehören zur jüngeren Klasse, Nachgewiesenes zählt nicht", () => {
+  const termine = [termin("2026-11-12"), termin("2026-11-11"), termin("2026-09-13"), termin("2026-09-12"), bewiesen("2026-01-01", "2026-02-01")];
+  assert.deepEqual(altersklassen(termine, HEUTE), { bis30: 1, bis90: 2, ueber90: 1 });
 });

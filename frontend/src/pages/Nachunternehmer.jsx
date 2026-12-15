@@ -17,9 +17,9 @@ export default function Nachunternehmer({ kontext }) {
 }
 
 const URTEIL = (prozent) =>
-  prozent < 80 ? ['chip--rot', '✕ Gespräch führen', 'rot'] : prozent < 90 ? ['chip--gelb', '! beobachten', 'gelb'] : ['chip--gruen', '✓ zuverlässig', 'gruen']
+  prozent < 80 ? ['chip--rot', '✕ Klärungsbedarf', 'rot'] : prozent < 90 ? ['chip--gelb', '! beobachten', 'gelb'] : ['chip--gruen', '✓ zuverlässig', 'gruen']
 
-// Wer liefert Nachweise rechtzeitig, und wo hakt es?
+// Pünktlichkeit der Nachweise je Firma
 function Puenktlichkeit({ kontext }) {
   const [daten, setDaten] = useState(null)
   const [suche, setSuche] = useSearchParams()
@@ -44,7 +44,7 @@ function Puenktlichkeit({ kontext }) {
       <div className="seite__kopf">
         <div>
           <h1>Nachunternehmer nach Pünktlichkeit</h1>
-          <p className="untertitel">Wer liefert Nachweise rechtzeitig, und wo hakt es? Die schwächsten stehen zuerst.</p>
+          <p className="untertitel">Rechtzeitigkeit der Nachweise je Firma, aufsteigend nach Pünktlichkeit sortiert.</p>
         </div>
       </div>
       <section className="karte">
@@ -60,7 +60,7 @@ function Puenktlichkeit({ kontext }) {
           <Segmente titel="Leistung" wert={leistung} optionen={[['alle', 'Alle'], ['sv', 'SV-Prüfung'], ['wartung', 'Wartung']]} onWahl={(w) => setze('leistung', w)} />
         </div>
         {daten.firmen.length === 0 ? (
-          <div className="leer">In den letzten 12 Monaten war für diese Auswahl nichts fällig.</div>
+          <div className="leer">Für diese Auswahl waren in den letzten 12 Monaten keine Termine fällig.</div>
         ) : (
           <div className="tabelle-wrapper">
             <table>
@@ -72,7 +72,7 @@ function Puenktlichkeit({ kontext }) {
                   const [chip, text, farbe] = URTEIL(f.prozent)
                   return (
                     <tr key={f.firma}>
-                      <td><strong>{f.firma}</strong></td>
+                      <td><Link to={baueAdresse(kontext.basis, 'nachunternehmer', 'wer-macht-was', null, { firma: f.firma, objekt: objekt?.slug })}><strong>{f.firma}</strong></Link></td>
                       <td className="leise">{f.gewerke.join(', ')}</td>
                       <td className="zahlspalte">{f.termine}</td>
                       <td>
@@ -92,8 +92,8 @@ function Puenktlichkeit({ kontext }) {
           </div>
         )}
         <p className="leise">
-          Fristen der letzten 12 Monate. Pünktlich heißt: Der Nachweis lag bis zur Frist in PROOFM vor. Berichte mit Lücken: Beim Eingang über die Upload-Seite fehlte eine Pflichtangabe.
-          Bei wenigen Terminen ist die Einschätzung nur ein Anhaltspunkt.
+          Betrachtet werden Fristen der letzten 12 Monate. Pünktlich nachgewiesen: Der Nachweis lag bis zur Frist in PROOFM vor. Berichte mit Lücken: Beim Eingang über die Upload-Seite fehlte mindestens eine Pflichtangabe.
+          Bei geringer Terminanzahl ist die Einschätzung nur bedingt aussagekräftig.
         </p>
       </section>
     </div>
@@ -104,7 +104,7 @@ const INTERN = 'Eigene Teams'
 const OFFEN = 'Noch nicht vergeben'
 const ausfuehrende = (l) => l.firma || (l.kostenstelle ? INTERN : OFFEN)
 
-// Zum schnellen Nachschlagen: Welche Firma ist für diese Anlage zuständig, und wen rufe ich an? (US08)
+// Zuständigkeiten nachschlagen: Welche Firma betreut welche Anlage, und wer ist der Ansprechpartner? (US08)
 function WerMachtWas({ kontext }) {
   const [leistungen, setLeistungen] = useState(null)
   const [suche, setSuche] = useSearchParams()
@@ -136,7 +136,7 @@ function WerMachtWas({ kontext }) {
       <div className="seite__kopf">
         <div>
           <h1>Wer macht was wo</h1>
-          <p className="untertitel">Welche Firma ist für welche Anlage zuständig, und wen rufen Sie an? Auch Leistungen der eigenen Teams stehen hier.</p>
+          <p className="untertitel">Zuständige Firma und Ansprechpartner je Anlage. Leistungen der eigenen Teams sind enthalten.</p>
         </div>
       </div>
       <section className="karte">
@@ -162,7 +162,7 @@ function WerMachtWas({ kontext }) {
           </label>
         </div>
         {liste.length === 0 ? (
-          <div className="leer">{leistungen.length ? 'Nichts gefunden. Ändern Sie Suche oder Filter.' : 'Noch keine Leistungen. Sie entstehen beim Einlesen des LV.'}</div>
+          <div className="leer">{leistungen.length ? 'Keine Treffer. Bitte Suche oder Filter anpassen.' : 'Noch keine Leistungen vorhanden. Sie entstehen beim Einlesen des Leistungsverzeichnisses.'}</div>
         ) : !eines ? (
           <Zustaendigkeiten leistungen={liste} />
         ) : (
@@ -174,7 +174,7 @@ function WerMachtWas({ kontext }) {
                   <tr key={l.id}>
                     <td><Link to={l.pfad}>{l.anlage}</Link><div className="leise">{ART[l.art]}{l.leistung ? ` · ${l.leistung}` : ''}</div></td>
                     <td className="leise">{l.standort || '–'}</td>
-                    <td>{ausfuehrende(l) === OFFEN ? <Link to={baueAdresse(l.objektPfad, 'anlagen', 'vergabe')}>noch nicht vergeben …</Link> : <Zustaendig leistung={l} />}</td>
+                    <td>{ausfuehrende(l) === OFFEN ? <Link to={baueAdresse(l.objektPfad, 'anlagen', 'vergabe')}>noch nicht vergeben</Link> : <Zustaendig leistung={l} />}</td>
                     <td><Kontakt leistung={l} /></td>
                   </tr>
                 ))}
@@ -261,7 +261,7 @@ function Kontakte({ kontext }) {
   }
 
   async function loeschen(n) {
-    if (!confirm(`${n.firma} löschen? Ihre Leistungen sind danach nicht mehr vergeben.`)) return
+    if (!confirm(`${n.firma} löschen? Die zugeordneten Leistungen sind danach nicht mehr vergeben.`)) return
     const antwort = await api(`/api/nachunternehmer/${n.id}`, { method: 'DELETE' })
     setFehler(antwort.success ? '' : antwort.message)
     laden()
@@ -272,22 +272,22 @@ function Kontakte({ kontext }) {
       <div className="seite__kopf">
         <div>
           <h1>Kontakte</h1>
-          <p className="untertitel">{kontext.objekt ? 'Die Fachfirmen in diesem Objekt.' : 'Die Fachfirmen in Ihren Objekten.'} Die Upload-Seite ist für sie kostenlos.</p>
+          <p className="untertitel">{kontext.objekt ? 'Fachfirmen in diesem Objekt.' : 'Fachfirmen in Ihren Objekten.'} Die Nutzung der Upload-Seite ist für die Firmen kostenfrei.</p>
         </div>
       </div>
 
       <InfoBox id="nachunternehmer" hilfe="module">
         <p>
-          Hier pflegen Sie die <strong>externen Fachfirmen</strong> (Nachunternehmer), die Wartungen in Ihrem Auftrag durchführen.
+          Hier pflegen Sie die <strong>externen Fachfirmen</strong> (Nachunternehmer), die in Ihrem Auftrag Wartungen durchführen.
         </p>
         <ul>
-          <li>Neue Firma im Formular eintragen und auf „Hinzufügen“ klicken.</li>
+          <li>Neue Firma im Formular erfassen und mit „Hinzufügen“ speichern.</li>
           <li>
-            Danach wählen Sie sie unter <strong>Anlagen › Leistungen und Vergabe</strong> für jede Leistung mit Vergabe „extern“ aus.
+            Anschließend ordnen Sie die Firma unter <strong>Anlagen › Leistungen und Vergabe</strong> jeder Leistung mit Vergabe „extern“ zu.
           </li>
           <li>
-            Berichte reicht die Firma über die <strong>Upload-Seite für Betriebe</strong> ein (Nachweise › Upload-Seite für Betriebe).
-            Ein Konto braucht sie dafür nicht.
+            Die Firma reicht Berichte über die <strong>Upload-Seite für Betriebe</strong> ein (Nachweise › Upload-Seite für Betriebe) ein.
+            Ein Benutzerkonto ist dafür nicht erforderlich.
           </li>
         </ul>
       </InfoBox>
@@ -312,7 +312,7 @@ function Kontakte({ kontext }) {
         {!liste ? (
           <div className="laden">Lade …</div>
         ) : liste.length === 0 ? (
-          <div className="leer">Noch keine Nachunternehmer.</div>
+          <div className="leer">Noch keine Nachunternehmer erfasst.</div>
         ) : (
           <div className="tabelle-wrapper">
             <table>
@@ -330,11 +330,11 @@ function Kontakte({ kontext }) {
                     </td>
                     <td>{n.konditionen || '–'}</td>
                     <td className="zahlspalte">
-                      {n.leistungen > 0 ? <Link to={baueAdresse(kontext.basis, 'nachunternehmer', 'wer-macht-was', null, { firma: n.firma })}>{n.leistungen}</Link> : <span className="leise">noch keine</span>}
+                      {n.leistungen > 0 ? <Link to={baueAdresse(kontext.basis, 'nachunternehmer', 'wer-macht-was', null, { firma: n.firma })}>{n.leistungen}</Link> : <span className="leise">keine</span>}
                     </td>
                     <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <button className="btn btn--klein" onClick={() => { setBearbeiteId(n.id); setForm(n); window.scrollTo(0, 0) }}>Bearbeiten</button>{' '}
-                      <button className="btn btn--klein btn--gefahr" disabled={n.auchAnderswo} title={n.auchAnderswo ? 'Arbeitet auch in anderen Objekten und lässt sich deshalb nicht löschen' : 'Firma löschen'} onClick={() => loeschen(n)}>✕</button>
+                      <button className="btn btn--klein btn--gefahr" disabled={n.auchAnderswo} title={n.auchAnderswo ? 'Die Firma ist auch in anderen Objekten tätig und kann deshalb nicht gelöscht werden' : 'Firma löschen'} onClick={() => loeschen(n)}>✕</button>
                     </td>
                   </tr>
                 ))}

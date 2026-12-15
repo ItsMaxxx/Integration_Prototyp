@@ -20,12 +20,13 @@ router.get("/api/einheiten", requireAuth, (req, res) => {
   res.json({ success: true, einheiten: cockpitModel.baum(zugriffModel.sichtbareEinheiten(req.session.user)) });
 });
 
-// API-Endpunkt: Cockpit einer Niederlassung oder eines Bereichs (Kacheln, Bereiche, Objekte mit Stand)
+// API-Endpunkt: Cockpit einer Niederlassung oder eines Bereichs (Kacheln, Bereiche, Objekte mit Stand).
+// ?gewerk=&leistung= filtern die Kennzahlen der Kacheln, nicht den Stand der Objekte.
 router.get("/api/cockpit", requireAuth, requireEinheit(), (req, res) => {
   const offen = cockpitModel.entscheidungen(req.objektIds).filter((e) => e.offen);
   res.json({
     success: true,
-    ...cockpitModel.cockpit(req.einheit, req.objektIds),
+    ...cockpitModel.cockpit(req.einheit, req.objektIds, filterAus(req.query)),
     entscheidungenOffen: { gesamt: offen.length, freigaben: offen.filter((e) => e.art === "freigabe").length },
   });
 });

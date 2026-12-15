@@ -51,6 +51,48 @@ export function ueberfaellig(termine, heute = heuteIso()) {
   return termine.filter((t) => istUeberfaellig(t, heute));
 }
 
+// Altersklassen überfälliger Termine in Tagen seit der Frist: bis 30, 31 bis 90, über 90.
+// Die Grenzen sind vorläufig (Frage an die Praxis, siehe docs/Recherche_Grafiken.md).
+export const ALTERSGRENZEN = [30, 90];
+
+export function altersklassen(termine, heute = heuteIso()) {
+  const klassen = { bis30: 0, bis90: 0, ueber90: 0 };
+  for (const t of ueberfaellig(termine, heute)) {
+    const tage = tageZwischen(t.faellig_am, heute);
+    if (tage <= ALTERSGRENZEN[0]) klassen.bis30++;
+    else if (tage <= ALTERSGRENZEN[1]) klassen.bis90++;
+    else klassen.ueber90++;
+  }
+  return klassen;
+}
+
+// Nachgewiesen, aber erst nach der Frist in PROOFM eingegangen: zählt in der Nachweisquote als erfüllt, wird aber
+// als „verspätet erfüllt“ ausgewiesen
+const istVerspaetet = (t) => t.status === "nachgewiesen" && !(nachweisAm(t) && nachweisAm(t) <= t.faellig_am);
+
+// Bilanz je Fälligkeitsmonat: fristgerecht = Nachweis lag bis zur Frist in PROOFM vor, verspaetet = danach,
+// fehlt = überfällig. Termine, die noch nicht fällig und nicht nachgewiesen sind, zählen nicht.
+// Anders als die Nachweisquote (kumuliert seit Planbeginn) zeigt sie jeden Monat für sich.
+export function monatsbilanz(termine, monate = 12, heute = heuteIso()) {
+  const [jahr, monat] = heute.split("-").map(Number);
+  const liste = Array.from({ length: monate }, (_, i) => ({
+    monat: isoDatum(new Date(jahr, monat - monate + i, 1)).slice(0, 7),
+    fristgerecht: 0,
+    verspaetet: 0,
+    fehlt: 0,
+  }));
+  const index = new Map(liste.map((m) => [m.monat, m]));
+  for (const t of termine) {
+    const m = index.get(t.faellig_am.slice(0, 7));
+    if (!m) continue;
+    if (t.status === "nachgewiesen") {
+      if (istVerspaetet(t)) m.verspaetet++;
+      else m.fristgerecht++;
+    } else if (t.faellig_am < heute) m.fehlt++;
+  }
+  return liste;
+}
+
 // Termine der nächsten 6 Monate: wie viele sind beauftragt?
 export function vergabeGesichert(termine, heute = heuteIso()) {
   const bis = plusMonate(heute, VERGABE_MONATE);
@@ -85,6 +127,8 @@ export function ueberblick(termine, heute = heuteIso()) {
     wartungUeberfaellig: rot.length - sv.length,
     svObjekte: new Set(sv.map((t) => t.objekt_id)).size,
     svAeltesterTage: sv.length ? Math.max(...sv.map((t) => tageZwischen(t.faellig_am, heute))) : 0,
+    alter: altersklassen(termine, heute),
+    verspaetet: termine.filter(istVerspaetet).length,
     vergabe: vergabeGesichert(termine, heute),
   };
 }

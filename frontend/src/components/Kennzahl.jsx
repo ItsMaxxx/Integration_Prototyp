@@ -2,8 +2,9 @@ import { Link } from 'react-router-dom'
 import InfoTipp from './InfoTipp'
 import './Kennzahl.css'
 
-// Kachel mit einer Zahl. Mit `to` ist die ganze Kachel ein Link zur passenden Liste.
-export default function Kennzahl({ titel, wert, einheit, hinweis, farbe, info, to }) {
+// Kachel mit einer Zahl. Mit `to` ist die ganze Kachel ein Link zur passenden Liste; `grafik` steht unter der Zahl
+// (z. B. ein Bullet mit Ziel).
+export default function Kennzahl({ titel, wert, einheit, hinweis, farbe, info, to, grafik }) {
   const inhalt = (
     <>
       <div className="kennzahl__titel">
@@ -14,6 +15,7 @@ export default function Kennzahl({ titel, wert, einheit, hinweis, farbe, info, t
         {wert}
         {einheit && <span className="kennzahl__einheit">{einheit}</span>}
       </div>
+      {grafik}
       {hinweis && <div className="kennzahl__hinweis">{hinweis}</div>}
     </>
   )

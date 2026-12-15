@@ -23,7 +23,7 @@ function Vergleich({ kontext }) {
   if (!daten.success) return <div className="seite"><div className="meldung meldung--fehler">{daten.message}</div></div>
   return (
     <div className="seite cockpit">
-      <Kopf titel={`Objekte im ${daten.einheit.name}`}>{standRegel(daten.ziele.eingreifenUnter)} Ein Klick öffnet das Objektblatt.</Kopf>
+      <Kopf titel={`Objekte im ${daten.einheit.name}`}>{standRegel(daten.ziele.eingreifenUnter)} Das Objektblatt ist über den Objektnamen erreichbar.</Kopf>
       <Objekttabelle objekte={daten.objekte} ziele={daten.ziele} />
     </div>
   )
@@ -43,14 +43,14 @@ function Objektleitungen({ kontext }) {
   async function zuweisen(objekt, wert) {
     const antwort = await api(`/api/objekte/${objekt.id}/objektleitung`, { method: 'PUT', body: { benutzerId: Number(wert) || null } })
     const person = leitungen.find((l) => l.id === Number(wert))
-    setMeldung(antwort.success ? { text: person ? `✓ ${person.name} betreut jetzt ${objekt.name}.` : `✓ ${objekt.name} hat keine Objektleitung mehr.` } : { fehler: true, text: antwort.message })
+    setMeldung(antwort.success ? { text: person ? `✓ ${person.name} ist jetzt zuständig für ${objekt.name}.` : `✓ ${objekt.name} ist keine Objektleitung mehr zugeordnet.` } : { fehler: true, text: antwort.message })
     laden()
     kontext.aktualisieren()
   }
 
   return (
     <div className="seite cockpit">
-      <Kopf titel="Objektleitungen">Jede Objektleitung betreut genau ein Objekt und sieht nur dieses. Wählbar sind Personen ohne Objekt.</Kopf>
+      <Kopf titel="Objektleitungen">Jede Objektleitung ist genau einem Objekt zugeordnet und sieht ausschließlich dieses. Zur Auswahl stehen Personen ohne Objekt.</Kopf>
       {meldung && <div className={`meldung ${meldung.fehler ? 'meldung--fehler' : 'meldung--erfolg'}`} role="status" style={{ margin: 0 }}>{meldung.text}</div>}
       <section className="karte">
         <div className="tabelle-wrapper">
@@ -76,9 +76,9 @@ function Objektleitungen({ kontext }) {
             </tbody>
           </table>
         </div>
-        <p className="leise">{frei.length ? `Frei: ${frei.map((l) => l.name).join(', ')}.` : 'Zurzeit ist niemand frei. Legen Sie unten eine neue Objektleitung an oder nehmen Sie jemandem das Objekt ab.'}</p>
+        <p className="leise">{frei.length ? `Frei: ${frei.map((l) => l.name).join(', ')}.` : 'Zurzeit ist keine Person frei. Legen Sie unten eine neue Objektleitung an oder entziehen Sie einer Person die Zuordnung.'}</p>
       </section>
-      <NeueObjektleitung onAngelegt={(name) => { setMeldung({ text: `✓ ${name} ist angelegt und kann jetzt ein Objekt übernehmen.` }); laden() }} />
+      <NeueObjektleitung onAngelegt={(name) => { setMeldung({ text: `✓ ${name} wurde angelegt und kann einem Objekt zugeordnet werden.` }); laden() }} />
     </div>
   )
 }
@@ -114,7 +114,7 @@ function NeueObjektleitung({ onAngelegt }) {
       <Kontofelder form={form} setForm={setForm} />
       <div className="zeile">
         <button className="btn btn--primaer">Anlegen</button>
-        <span className="leise">Geben Sie das Startpasswort persönlich weiter. Anmeldung unter {location.host.replace(/^[^.]+/, 'objekt')}.</span>
+        <span className="leise">Das Startpasswort ist persönlich zu übermitteln. Anmeldung unter {location.host.replace(/^[^.]+/, 'objekt')}.</span>
       </div>
     </form>
   )
@@ -151,7 +151,7 @@ function Anlegen({ kontext }) {
 
   return (
     <div className="seite cockpit">
-      <Kopf titel="Neues Objekt">Sie legen das Objekt an und weisen es zu. Das Leistungsverzeichnis liest danach die Objektleitung ein.</Kopf>
+      <Kopf titel="Neues Objekt">Objekt anlegen und einer Objektleitung zuordnen. Das Leistungsverzeichnis wird anschließend von der Objektleitung eingelesen.</Kopf>
       <form className="karte neues-objekt" onSubmit={speichern}>
         {fehler && <div className="meldung meldung--fehler">{fehler}</div>}
         <div className="neues-objekt__felder">
@@ -162,7 +162,7 @@ function Anlegen({ kontext }) {
           <label>
             Objektleitung
             <select value={leitung} onChange={(e) => setLeitung(e.target.value)}>
-              <option value="">später zuweisen</option>
+              <option value="">später zuordnen</option>
               {leitungen.filter((l) => !l.objektId).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               <option value="neu">+ neue Objektleitung anlegen</option>
             </select>

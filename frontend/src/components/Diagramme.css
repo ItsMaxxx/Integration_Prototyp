@@ -1,0 +1,102 @@
+/* Farben der Diagramme. Status aus den Ampelfarben (immer mit Legende und Zahl, da Grün/Gelb für Rot-Grün-Schwäche
+   nah beieinander liegen). Altersklassen: eine Farbreihe Rot, geprüft gegen den Kartengrund #112230. */
+:root {
+  --diagramm-fristgerecht: var(--gruen);
+  --diagramm-verspaetet: var(--gelb);
+  --diagramm-fehlt: var(--rot);
+  --diagramm-alter-ueber90: #ff7a7a;
+  --diagramm-alter-bis90: #d9474f;
+  --diagramm-alter-bis30: #9a3039;
+}
+
+.diagramm__farbe--fristgerecht { background: var(--diagramm-fristgerecht); }
+.diagramm__farbe--verspaetet { background: var(--diagramm-verspaetet); }
+.diagramm__farbe--fehlt { background: var(--diagramm-fehlt); }
+.diagramm__farbe--alter-ueber90 { background: var(--diagramm-alter-ueber90); }
+.diagramm__farbe--alter-bis90 { background: var(--diagramm-alter-bis90); }
+.diagramm__farbe--alter-bis30 { background: var(--diagramm-alter-bis30); }
+
+.diagramm__kopf { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.diagramm__legende { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.82rem; color: #c4d3e0; }
+.diagramm__legende > span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.diagramm__farbe { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.diagramm__tooltip .diagramm__farbe { margin-right: 0.4rem; }
+
+.diagramm__tooltip {
+  background: #071a28;
+  border: 1px solid #2a4458;
+  border-radius: 8px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.diagramm__tooltip-zeile { display: flex; justify-content: space-between; gap: 1.2rem; }
+.diagramm__tooltip-zeile > span { display: inline-flex; align-items: center; }
+.diagramm__tooltip-zusatz { margin-top: 0.25rem; padding-top: 0.25rem; border-top: 1px solid #2a4458; color: var(--text-leise); }
+
+/* Balkenliste */
+.balkenliste { display: flex; flex-direction: column; gap: 0.5rem; }
+.balkenliste__zeile {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(140px, 38%) 1fr 4.5rem;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.9rem;
+}
+.balkenliste__name { min-width: 0; line-height: 1.3; }
+.balkenliste__name .leise { font-size: 0.78rem; }
+.balkenliste__zahl { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; white-space: nowrap; }
+.balkenliste__zahl .leise { font-weight: 400; font-size: 0.78rem; }
+.balkenliste__zeile .diagramm__tooltip { position: absolute; right: 5rem; bottom: calc(100% + 4px); z-index: 3; }
+
+.balken__spur { display: block; height: 16px; border-left: 1px solid #2a4458; }
+.balken__spur--link { padding: 4px 0; height: 24px; margin: -4px 0; }
+.balken__spur--link:hover .balken__fuellung, .balken__spur--link:focus-visible .balken__fuellung { outline: 2px solid var(--text); outline-offset: 1px; }
+.balken__fuellung { display: flex; gap: 2px; height: 16px; min-width: 4px; }
+.balken__segment { display: block; min-width: 3px; height: 100%; }
+.balken__segment:last-child { border-radius: 0 4px 4px 0; }
+
+/* Monatssäulen */
+.saeulen { position: relative; }
+.saeulen__flaeche {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--spalten), 1fr);
+  align-items: end;
+  height: 200px;
+  border-bottom: 1px solid #2a4458;
+}
+.saeulen__spalte { display: flex; align-items: flex-end; justify-content: center; height: 100%; padding: 0 18%; color: inherit; outline: none; }
+.saeulen__spalte:hover, .saeulen__spalte:focus-visible { background: rgba(255, 255, 255, 0.04); text-decoration: none; }
+.saeulen__spalte--link { cursor: pointer; }
+.saeulen__spalte:focus-visible .saeulen__saeule { outline: 2px solid var(--text); outline-offset: 2px; }
+.saeulen__saeule { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 34px; }
+.saeulen__segment { display: block; min-height: 2px; }
+.saeulen__segment:first-child { border-radius: 4px 4px 0 0; }
+.saeulen__tooltip-ort { position: absolute; top: 0; z-index: 3; pointer-events: none; }
+.saeulen__achse { display: grid; grid-template-columns: repeat(var(--spalten), 1fr); margin-top: 0.35rem; }
+.saeulen__achse span { text-align: center; font-size: 0.75rem; color: var(--text-leise); white-space: nowrap; }
+
+/* Bullet */
+.bullet { position: relative; height: 12px; margin-top: 0.55rem; border-radius: 3px; overflow: hidden; }
+.bullet__bereich { position: absolute; top: 0; bottom: 0; }
+.bullet__bereich--kritisch { left: 0; background: rgba(255, 255, 255, 0.16); }
+.bullet__bereich--mittel { background: rgba(255, 255, 255, 0.1); }
+.bullet__bereich--gut { background: rgba(255, 255, 255, 0.05); }
+.bullet__wert { position: absolute; left: 0; top: 3px; bottom: 3px; background: #8fb8dc; border-radius: 0 2px 2px 0; }
+.bullet__ziel { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
+
+/* Sparkline */
+.sparkline { vertical-align: middle; overflow: visible; }
+.sparkline path { fill: none; stroke: #8fb8dc; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.sparkline circle { fill: var(--text); }
+
+@media (max-width: 640px) {
+  .balkenliste__zeile { grid-template-columns: 1fr 3.5rem; }
+  .balkenliste__zeile .balken__spur { grid-column: 1 / -1; grid-row: 2; }
+  .saeulen__achse span:nth-child(even) { visibility: hidden; }
+}

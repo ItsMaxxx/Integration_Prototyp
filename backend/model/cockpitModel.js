@@ -3,7 +3,7 @@
 import * as db from "./database.js";
 import { einheitPfad, objektPfad } from "./adresseModel.js";
 import { objekteUnter, ziele } from "./zugriffModel.js";
-import { gewerkMatrix, objektStand, puenktlichkeit, quoteHeute, ueberblick, ueberfaellig, VERGABE_MONATE, verlauf } from "../controller/lib/kennzahlen.js";
+import { altersklassen, gewerkMatrix, monatsbilanz, objektStand, puenktlichkeit, quoteHeute, ueberblick, ueberfaellig, VERGABE_MONATE, verlauf } from "../controller/lib/kennzahlen.js";
 import { brauchtFreigabe, istAbgeschlossen } from "../controller/lib/mangelStatus.js";
 import { heuteIso, istVergeben, plusMonate, plusTage, tageZwischen } from "../controller/lib/plan.js";
 import { slugify } from "../controller/lib/slug.js";
@@ -29,7 +29,8 @@ const gewerkeAus = (termine) =>
 function objektZeilen(objektIds, termine, einheiten) {
   const zaehler = new Map(db.getZaehlerJeObjekt(objektIds).map((z) => [z.objekt_id, z]));
   return db.getAlleObjekte(objektIds).map((o) => {
-    const u = ueberblick(termine.filter((t) => t.objekt_id === o.id));
+    const eigene = termine.filter((t) => t.objekt_id === o.id);
+    const u = ueberblick(eigene);
     const z = zaehler.get(o.id);
     return {
       id: o.id,
@@ -40,6 +41,8 @@ function objektZeilen(objektIds, termine, einheiten) {
       objektleitungId: o.objektleitung_id,
       objektleitung: o.objektleitung_name,
       ...u,
+      // Nachweisquote der letzten 12 Monatsenden für die Sparkline der Objekttabelle
+      verlauf: verlauf(eigene, 12).map((p) => p.quote),
       prueffaelle: z.prueffaelle,
       sicherheitsmaengel: z.sicherheitsmaengel,
       stand: objektStand({ ...u, prueffaelle: z.prueffaelle }, ziele(o.einheit_id, einheiten).eingreifenUnter),
@@ -54,7 +57,9 @@ const zaehleStand = (objekte) => ({
   gesamt: objekte.length,
 });
 
-export function cockpit(einheit, objektIds) {
+// filter (Gewerk, Leistung) gilt für die Kennzahlen der Ebene. Stand der Objekte und Bereiche bleibt ungefiltert,
+// denn er entscheidet über das Eingreifen und hängt nicht an einem Gewerk.
+export function cockpit(einheit, objektIds, filter = {}) {
   const einheiten = db.getAlleEinheiten();
   const termine = db.getAlleTermine(objektIds);
   const objekte = objektZeilen(objektIds, termine, einheiten);
@@ -78,7 +83,7 @@ export function cockpit(einheit, objektIds) {
     einheit: { id: einheit.id, typ: einheit.typ, name: einheit.name, pfad: einheitPfad(einheit.id, einheiten) },
     ziele: ziele(einheit.id, einheiten),
     kennzahlen: {
-      ...ueberblick(termine),
+      ...ueberblick(filtere(termine, filter)),
       stand: zaehleStand(objekte),
       svBereiche: bereiche.filter((b) => b.svUeberfaellig > 0).length,
       sicherheitsmaengel: objekte.reduce((s, o) => s + o.sicherheitsmaengel, 0),
@@ -112,6 +117,7 @@ export function objektblatt(objektId) {
     },
     ziele: ziele(objekt.einheit_id, einheiten),
     verlauf: [{ id: objekt.id, name: objekt.name, punkte: verlauf(termine, 12) }],
+    bilanz: monatsbilanz(termine, 12),
     gewerke: [...new Set(termine.map((t) => t.gewerk || "ohne Gewerk"))].sort((a, b) => a.localeCompare(b, "de")).map((gewerk) => {
       const im = (liste) => liste.filter((t) => (t.gewerk || "ohne Gewerk") === gewerk);
       return {
@@ -127,8 +133,8 @@ export function objektblatt(objektId) {
 }
 
 // Nachweisquote je Monatsende: beim Bereich eine Reihe, bei der Niederlassung eine je Bereich und dazu die
-// Niederlassung gesamt (bei zehn Bereichen ist sie die Linie im Vordergrund). Dazu die überfälligen Termine je
-// Objekt mit denselben Filtern.
+// Niederlassung gesamt (bei zehn Bereichen ist sie die Linie im Vordergrund). Dazu die Bilanz je Fälligkeitsmonat und
+// die überfälligen Termine je Objekt nach Altersklassen, mit denselben Filtern.
 export function verlaufFuer(einheit, objektIds, { monate = 12, ...filter } = {}) {
   const einheiten = db.getAlleEinheiten();
   const termine = filtere(db.getAlleTermine(objektIds), filter);
@@ -144,9 +150,22 @@ export function verlaufFuer(einheit, objektIds, { monate = 12, ...filter } = {})
   return {
     reihen,
     gesamt: bereiche.length ? reihe(einheit.name, einheit.id, termine) : null,
+    bilanz: monatsbilanz(termine, monate),
     ueberfaelligJeObjekt: db
       .getAlleObjekte(objektIds)
-      .map((o) => ({ id: o.id, name: o.name, slug: o.slug, pfad: objektPfad(o, einheiten), anzahl: rot.filter((t) => t.objekt_id === o.id).length }))
+      .map((o) => {
+        const eigene = rot.filter((t) => t.objekt_id === o.id);
+        return {
+          id: o.id,
+          name: o.name,
+          slug: o.slug,
+          pfad: objektPfad(o, einheiten),
+          objektleitung: o.objektleitung_name,
+          anzahl: eigene.length,
+          sv: eigene.filter((t) => t.art === "sv_pruefung").length,
+          alter: altersklassen(eigene),
+        };
+      })
       .sort((a, b) => b.anzahl - a.anzahl || a.name.localeCompare(b.name)),
   };
 }

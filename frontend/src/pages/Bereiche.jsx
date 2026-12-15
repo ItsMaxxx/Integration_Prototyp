@@ -34,7 +34,7 @@ function Vergleich({ kontext, daten }) {
     <div className="seite cockpit">
       <Kopf titel="Bereiche im Vergleich">
         {mehrzahl(bereiche.length, 'Bereich', 'Bereiche')} mit {mehrzahl(k.stand.gesamt, 'Objekt', 'Objekten')}.
-        {schwaechster && ` Die niedrigste Nachweisquote hat ${schwaechster.name} mit ${schwaechster.quote} %.`} Ein Klick auf einen Bereich zeigt seine Objekte.
+        {schwaechster && ` Die niedrigste Nachweisquote weist ${schwaechster.name} mit ${schwaechster.quote} % auf.`} Die Objekte eines Bereichs sind über den Bereichsnamen abrufbar.
       </Kopf>
       <section className="karte">
         <div className="tabelle-wrapper">
@@ -69,7 +69,7 @@ function Vergleich({ kontext, daten }) {
           </table>
         </div>
         <p className="leise">
-          Ziel {ziele.zielQuote} %. {standRegel(ziele.eingreifenUnter)} Sicherheitsmängel sind erhebliche Mängel, die noch nicht behoben sind.
+          Ziel {ziele.zielQuote} %. {standRegel(ziele.eingreifenUnter)} Sicherheitsmängel sind erhebliche Mängel, die noch nicht behoben wurden.
         </p>
       </section>
     </div>
@@ -81,7 +81,7 @@ function AlleObjekte({ kontext, daten }) {
   return (
     <div className="seite cockpit">
       <Kopf titel={kontext.bereichWahl ? `Objekte in ${kontext.bereichWahl.name}` : 'Alle Objekte der Niederlassung'}>
-        {standRegel(daten.ziele.eingreifenUnter)} Ein Klick auf ein Objekt öffnet seine Kennzahlen.
+        {standRegel(daten.ziele.eingreifenUnter)} Die Kennzahlen eines Objekts sind über den Objektnamen abrufbar.
       </Kopf>
       <Objekttabelle objekte={objekte} ziele={daten.ziele} bereiche={daten.bereiche} filter={<Bereichsfilter kontext={kontext} />} />
     </div>

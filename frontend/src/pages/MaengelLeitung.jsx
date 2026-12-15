@@ -6,15 +6,16 @@ import { MANGEL_STUFEN } from '../begriffe'
 import { Kopf, Objektfilter, Zeilenname, gewaehltesObjekt, gruppen, mehrzahl, nachBereich, ohneCent, useFilter } from '../components/Leitung'
 import Maengel, { istErheblich, istUeberfaellig } from './Maengel'
 import './Cockpit.css'
+import './MaengelLeitung.css'
 
 // Mängel für die Leitung: Summen je Objekt, in der Niederlassung je Bereich. Einzeln nur, was sie angeht: Angebote zur
-// Freigabe (Bereich) und erhebliche Mängel.
+// Freigabe (Bereich) und erhebliche Mängel. Der Statusfilter (?status=) wirkt als Querfilter auf die Summen.
 export default function MaengelLeitung({ kontext }) {
   return kontext.unterseite.startsWith('nach-') ? <NachObjekt kontext={kontext} /> : <Maengel kontext={kontext} />
 }
 
 function NachObjekt({ kontext }) {
-  const [suche] = useFilter()
+  const [suche, setze] = useFilter()
   const [alle, setAlle] = useState(null)
   useEffect(() => {
     api(mitSicht('/api/maengel', kontext)).then((d) => setAlle(d.maengel || []))
@@ -23,17 +24,26 @@ function NachObjekt({ kontext }) {
 
   const objekt = gewaehltesObjekt(kontext, suche)
   const offen = alle.filter((m) => m.status !== 'nachpruefung' && (!objekt || m.objekt_id === objekt.id))
+  const stufen = MANGEL_STUFEN.slice(0, -1)
+  const stufe = stufen.find(([id]) => id === suche.get('status')) || null
+  const gefiltert = stufe ? offen.filter((m) => m.status === stufe[0]) : offen
   const zeilen = objekt ? [{ name: objekt.name, slug: objekt.slug, pfad: objekt.pfad, ids: [objekt.id] }] : gruppen(kontext)
   const bereich = nachBereich(kontext)
   const titel = objekt ? `Mängel in ${objekt.name}` : bereich ? 'Mängel nach Bereich' : kontext.bereichWahl ? `Mängel in ${kontext.bereichWahl.name}` : 'Mängel nach Objekt'
   return (
     <div className="seite cockpit">
       <Kopf titel={titel}>
-        {mehrzahl(offen.length, 'Mangel ist', 'Mängel sind')} offen, davon {offen.filter(istErheblich).length} erheblich. Bearbeiten kann sie die Objektleitung,{' '}
-        {kontext.leitung === 'bereich' ? 'Sie geben Angebote frei.' : 'Angebote über der Freigabegrenze gibt die Bereichsleitung frei.'}
+        {mehrzahl(offen.length, 'Mangel ist', 'Mängel sind')} offen, davon {offen.filter(istErheblich).length} erheblich. Die Bearbeitung obliegt der Objektleitung.{' '}
+        {kontext.leitung === 'bereich' ? 'Angebote über der Freigabegrenze geben Sie frei.' : 'Angebote über der Freigabegrenze gibt die Bereichsleitung frei.'}
       </Kopf>
       <section className="karte">
         <div className="filter"><Objektfilter kontext={kontext} objekt={objekt} /></div>
+        {stufe && (
+          <p className="leise" role="status">
+            Gefiltert auf Status „{stufe[1]}“: {mehrzahl(gefiltert.length, 'Mangel', 'Mängel')}.{' '}
+            <button type="button" className="textknopf" onClick={() => setze('status', null)}>Filter aufheben</button>
+          </p>
+        )}
         <div className="tabelle-wrapper">
           <table>
             <thead>
@@ -47,22 +57,31 @@ function NachObjekt({ kontext }) {
               </tr>
             </thead>
             <tbody>
-              {zeilen.map((z) => <Zeile key={z.name} zeile={z} maengel={offen.filter((m) => z.ids.includes(m.objekt_id))} kontext={kontext} />)}
+              {zeilen.map((z) => <Zeile key={z.name} zeile={z} maengel={gefiltert.filter((m) => z.ids.includes(m.objekt_id))} kontext={kontext} />)}
             </tbody>
           </table>
         </div>
       </section>
       <section className="karte">
-        <h2>Wo die offenen Mängel stehen</h2>
-        <div className="objektbalken">
-          {MANGEL_STUFEN.slice(0, -1).map(([id, name]) => {
+        <h2>Mängel nach Status</h2>
+        <p className="leise">Anzahl der offenen Mängel je Bearbeitungsstufe. Die Auswahl einer Stufe filtert die Tabelle oben.</p>
+        <div className="stufenbalken">
+          {stufen.map(([id, name]) => {
             const n = offen.filter((m) => m.status === id).length
+            const aktiv = stufe?.[0] === id
             return (
-              <div key={id} className="objektbalken__zeile">
+              <button
+                key={id}
+                type="button"
+                className={`stufenbalken__knopf ${aktiv ? 'stufenbalken__knopf--aktiv' : ''}`}
+                aria-pressed={aktiv}
+                title={aktiv ? 'Filter aufheben' : `Tabelle auf Status „${name}“ filtern`}
+                onClick={() => setze('status', aktiv ? null : id)}
+              >
                 <span>{name}</span>
                 <span className="objektbalken__spur objektbalken__spur--blau"><span style={{ width: `${(n / Math.max(1, offen.length)) * 100}%` }} /></span>
                 <span className="zahlspalte">{n}</span>
-              </div>
+              </button>
             )
           })}
         </div>
@@ -77,7 +96,7 @@ function Zeile({ zeile, maengel, kontext }) {
   const freigabe = maengel.filter((m) => m.wartet_auf_leitung).length
   const zuSpaet = maengel.filter(istUeberfaellig).length
   const summe = maengel.reduce((s, m) => s + (m.angebot_eur || 0), 0)
-  // Zahlen führen zur Liste dieser Mängel; „Warten auf Freigabe“ gibt es nur beim Bereich
+  // Zahlen führen zur Liste dieser Mängel; „Wartet auf Freigabe“ ist nur beim Bereich verlinkt
   const filter = zeile.bereich ? { bereich: zeile.bereich } : { bereich: kontext.bereichWahl?.slug, objekt: zeile.slug }
   const liste = (unterseite, zahl, klasse) =>
     zahl && (unterseite !== 'freigabe' || kontext.leitung === 'bereich') ? <Link className={klasse} to={baueAdresse(kontext.basis, 'maengel', unterseite, null, filter)}>{zahl}</Link> : zahl

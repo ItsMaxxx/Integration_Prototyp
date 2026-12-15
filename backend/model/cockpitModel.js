@@ -3,7 +3,7 @@
 import * as db from "./database.js";
 import { einheitPfad, objektPfad } from "./adresseModel.js";
 import { objekteUnter, ziele } from "./zugriffModel.js";
-import { altersklassen, gewerkMatrix, monatsbilanz, objektStand, puenktlichkeit, quoteHeute, ueberblick, ueberfaellig, VERGABE_MONATE, verlauf } from "../controller/lib/kennzahlen.js";
+import { altersklassen, bereichGruende, ENTSCHEIDUNG_TAGE, gewerkMatrix, monatsbilanz, monateUnter, objektStand, puenktlichkeit, quoteHeute, ueberblick, ueberfaellig, VERGABE_MONATE, verlauf } from "../controller/lib/kennzahlen.js";
 import { brauchtFreigabe, istAbgeschlossen } from "../controller/lib/mangelStatus.js";
 import { heuteIso, istVergeben, plusMonate, plusTage, tageZwischen } from "../controller/lib/plan.js";
 import { slugify } from "../controller/lib/slug.js";
@@ -45,12 +45,13 @@ function objektZeilen(objektIds, termine, einheiten) {
       verlauf: verlauf(eigene, 12).map((p) => p.quote),
       prueffaelle: z.prueffaelle,
       sicherheitsmaengel: z.sicherheitsmaengel,
-      stand: objektStand({ ...u, prueffaelle: z.prueffaelle }, ziele(o.einheit_id, einheiten).eingreifenUnter),
+      stand: objektStand({ ...u, ohnePlan: eigene.length === 0, prueffaelle: z.prueffaelle }, ziele(o.einheit_id, einheiten).eingreifenUnter),
     };
   });
 }
 
 const zaehleStand = (objekte) => ({
+  ohne_plan: objekte.filter((o) => o.stand === "ohne_plan").length,
   eingreifen: objekte.filter((o) => o.stand === "eingreifen").length,
   beobachten: objekte.filter((o) => o.stand === "beobachten").length,
   im_plan: objekte.filter((o) => o.stand === "im_plan").length,
@@ -59,23 +60,65 @@ const zaehleStand = (objekte) => ({
 
 // filter (Gewerk, Leistung) gilt für die Kennzahlen der Ebene. Stand der Objekte und Bereiche bleibt ungefiltert,
 // denn er entscheidet über das Eingreifen und hängt nicht an einem Gewerk.
+// Entscheidungen eines Bereichs in Zahlen: wie viele, welcher Art, wie lange schon, welche Summe wartet auf Freigabe.
+// lange = Freigaben und Prüffälle, die länger als ENTSCHEIDUNG_TAGE offen liegen (SV-Prüfungen zählen über ihr Alter).
+export function entscheidungenSumme(faelle) {
+  const wartet = (f) => (f.art === "freigabe" ? f.wartetTage : f.art === "prueffall" ? f.tage : null);
+  const freigaben = faelle.filter((f) => f.art === "freigabe");
+  const tage = faelle.map(wartet).filter((t) => t !== null);
+  return {
+    gesamt: faelle.length,
+    offen: faelle.filter((f) => f.offen).length,
+    sv: faelle.filter((f) => f.art === "sv").length,
+    freigaben: freigaben.length,
+    freigabeSumme: freigaben.reduce((s, f) => s + (f.betrag || 0), 0),
+    prueffaelle: faelle.filter((f) => f.art === "prueffall").length,
+    lange: tage.filter((t) => t > ENTSCHEIDUNG_TAGE).length,
+    aeltesterTage: tage.length ? Math.max(...tage) : null,
+  };
+}
+
 export function cockpit(einheit, objektIds, filter = {}) {
   const einheiten = db.getAlleEinheiten();
   const termine = db.getAlleTermine(objektIds);
   const objekte = objektZeilen(objektIds, termine, einheiten);
+  const leitungen = db.getBereichsleitungen();
+  const faelle = entscheidungen(objektIds);
 
   const bereiche = einheiten
     .filter((e) => e.parent_id === einheit.id && e.typ === "bereich")
     .map((b) => {
       const eigene = objekte.filter((o) => o.einheitId === b.id);
       const ids = eigene.map((o) => o.id);
+      const bTermine = termine.filter((t) => ids.includes(t.objekt_id));
+      const bZiele = ziele(b.id, einheiten);
+      const u = ueberblick(bTermine);
+      const unter = monateUnter(bTermine, bZiele, 6);
+      const leitung = leitungen.find((l) => l.einheit_id === b.id) || null;
+      const summe = entscheidungenSumme(faelle.filter((f) => f.bereichId === b.id));
+      const zustaendigkeit = {
+        ohneBereichsleitung: !leitung,
+        ohneObjektleitung: eigene.filter((o) => !o.objektleitungId).length,
+        ohnePlan: eigene.filter((o) => o.stand === "ohne_plan").length,
+      };
       return {
         id: b.id,
         name: b.name,
         slug: b.slug,
         pfad: einheitPfad(b.id, einheiten),
-        ...ueberblick(termine.filter((t) => ids.includes(t.objekt_id))),
+        bereichsleitung: leitung?.name ?? null,
+        ziele: bZiele,
+        ...u,
+        verlauf: verlauf(bTermine, 12).map((p) => p.quote),
+        unter,
         stand: zaehleStand(eigene),
+        sicherheitsmaengel: eigene.reduce((s, o) => s + o.sicherheitsmaengel, 0),
+        entscheidungen: summe,
+        zustaendigkeit,
+        gruende: bereichGruende(
+          { quote: u.quote, unterZiel: unter.unterZiel, svUeber90: u.svAlter.ueber90, entscheidungenLange: summe.lange, ...zustaendigkeit },
+          bZiele.eingreifenUnter,
+        ),
       };
     });
 
@@ -87,6 +130,13 @@ export function cockpit(einheit, objektIds, filter = {}) {
       stand: zaehleStand(objekte),
       svBereiche: bereiche.filter((b) => b.svUeberfaellig > 0).length,
       sicherheitsmaengel: objekte.reduce((s, o) => s + o.sicherheitsmaengel, 0),
+      bereicheAufmerksamkeit: bereiche.filter((b) => b.gruende.length > 0).length,
+      zustaendigkeit: {
+        ohneBereichsleitung: bereiche.filter((b) => b.zustaendigkeit.ohneBereichsleitung).length,
+        ohneObjektleitung: objekte.filter((o) => !o.objektleitungId).length,
+        ohnePlan: objekte.filter((o) => o.stand === "ohne_plan").length,
+      },
+      entscheidungen: entscheidungenSumme(faelle),
     },
     gewerke: gewerkeAus(termine),
     bereiche,
@@ -161,7 +211,19 @@ export function verlaufFuer(einheit, objektIds, { monate = 12, ...filter } = {})
       })
     : [reihe(einheit.name, einheit.id, termine)];
   const rot = ueberfaellig(termine);
+  const jeTermine = (eigene) => ({
+    anzahl: eigene.length,
+    sv: eigene.filter((t) => t.art === "sv_pruefung").length,
+    alter: altersklassen(eigene),
+  });
   return {
+    // Überfällige Termine je Bereich nach Alter (nur Niederlassung)
+    ueberfaelligJeBereich: bereiche
+      .map((b) => {
+        const ids = objekteUnter(b.id);
+        return { id: b.id, name: b.name, slug: b.slug, pfad: einheitPfad(b.id, einheiten), ...jeTermine(rot.filter((t) => ids.includes(t.objekt_id))) };
+      })
+      .sort((a, b) => b.anzahl - a.anzahl || a.name.localeCompare(b.name, "de")),
     reihen,
     gesamt: bereiche.length ? reihe(einheit.name, einheit.id, termine) : null,
     bilanz: monatsbilanz(termine, monate),
@@ -200,10 +262,11 @@ export function gewerkeFuer(einheit, objektIds, metrik) {
 
 export function nachunternehmerFuer(objektIds, filter) {
   const termine = db.getAlleTermine(objektIds);
+  const bereichVon = new Map(db.getAlleObjekte(objektIds).map((o) => [o.id, o.einheit_id]));
   const statistik = new Map(db.getPortalStatistik(objektIds).map((s) => [s.firma, s]));
   return {
     gewerke: gewerkeAus(termine),
-    firmen: puenktlichkeit(filtere(termine, filter)).map((f) => {
+    firmen: puenktlichkeit(filtere(termine, filter), undefined, (t) => bereichVon.get(t.objekt_id)).map((f) => {
       const s = statistik.get(f.firma);
       return { ...f, berichte: s?.berichte || 0, luecken: s?.geprueft ? Math.round((s.mit_luecken / s.geprueft) * 100) : null };
     }),
@@ -257,8 +320,10 @@ export function entscheidungen(objektIds) {
   const erinnert = (feld, id) => erinnerungen.find((e) => e[feld] === id)?.gesendet_am || null;
   const basis = (objektId) => {
     const o = objekte.get(objektId);
-    return { objekt: o.name, objektleitung: o.objektleitung_name };
+    return { objektId, bereichId: o.einheit_id, objektPfad: o.pfad, objekt: o.name, objektleitung: o.objektleitung_name };
   };
+  // Seit wann ein Angebot auf Freigabe wartet: letzter Wechsel auf die Stufe „freigabe“
+  const freigabeSeit = (m) => (db.getMangelHistorie(m.id).find((h) => h.status === "freigabe")?.am || m.erstellt_am).slice(0, 10);
   const mitStand = (fall) => ({
     ...fall,
     offen: !fall.erinnertAm || fall.erinnertAm.slice(0, 10) <= plusTage(heute, -ERINNERUNG_GILT_TAGE),
@@ -292,6 +357,7 @@ export function entscheidungen(objektIds) {
       titel: m.beschreibung,
       betrag: m.angebot_eur,
       grenze: objekte.get(m.objekt_id).ziele.freigabeGrenzeEur,
+      wartetTage: tageZwischen(freigabeSeit(m), heute),
       adresse: `${einheitPfad(objekte.get(m.objekt_id).einheit_id, einheiten)}/maengel/freigabe/${m.nummer}`,
       offen: true,
     }));

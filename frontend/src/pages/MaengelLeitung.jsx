@@ -51,6 +51,7 @@ function NachObjekt({ kontext }) {
                 <th>{bereich ? 'Bereich' : 'Objekt'}</th>
                 <th className="zahlspalte">Offen</th>
                 <th className="zahlspalte">Erheblich</th>
+                {bereich && <th className="zahlspalte">Ältester erheblicher Mangel</th>}
                 <th className="zahlspalte">Frist überschritten</th>
                 <th className="zahlspalte">Wartet auf Freigabe</th>
                 <th className="zahlspalte">Summe der Angebote</th>
@@ -95,6 +96,9 @@ function Zeile({ zeile, maengel, kontext }) {
   const erheblich = maengel.filter(istErheblich).length
   const freigabe = maengel.filter((m) => m.wartet_auf_leitung).length
   const zuSpaet = maengel.filter(istUeberfaellig).length
+  const aelteste = maengel.filter((m) => istErheblich(m) && !['behoben', 'freimeldung', 'nachpruefung'].includes(m.status) && m.erstellt_am)
+    .map((m) => Math.max(0, Math.floor((Date.now() - new Date(m.erstellt_am.replace(' ', 'T')).getTime()) / 86400000)))
+  const aeltesterTage = aelteste.length ? Math.max(...aelteste) : null
   const summe = maengel.reduce((s, m) => s + (m.angebot_eur || 0), 0)
   // Zahlen führen zur Liste dieser Mängel; „Wartet auf Freigabe“ ist nur beim Bereich verlinkt
   const filter = zeile.bereich ? { bereich: zeile.bereich } : { bereich: kontext.bereichWahl?.slug, objekt: zeile.slug }
@@ -105,6 +109,7 @@ function Zeile({ zeile, maengel, kontext }) {
       <td>{zeile.pfad ? <Link to={baueAdresse(zeile.pfad, 'uebersicht')}>{zeile.name}</Link> : <Zeilenname zeile={zeile} />}</td>
       <td className="zahlspalte">{maengel.length}</td>
       <td className="zahlspalte">{liste('erheblich', erheblich)}</td>
+      {zeile.bereich && <td className="zahlspalte">{aeltesterTage === null ? '–' : mehrzahl(aeltesterTage, 'Tag', 'Tage')}</td>}
       <td className={`zahlspalte ${zuSpaet ? 'text-rot' : ''}`}>{zuSpaet}</td>
       <td className={`zahlspalte ${freigabe && kontext.leitung !== 'bereich' ? 'text-gelb' : ''}`}>{liste('freigabe', freigabe, 'text-gelb')}</td>
       <td className="zahlspalte">{summe ? ohneCent(summe) : '–'}</td>

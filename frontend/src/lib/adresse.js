@@ -29,7 +29,7 @@ const MODULE_OBJEKT = [
 // Die Bereichsleitung filtert nach Objekt (?objekt=), die Niederlassung zusätzlich nach Bereich (?bereich=).
 const MODULE_LEITUNG = [
   { id: 'uebersicht', titel: 'Übersicht', unterseiten: [['kennzahlen', 'Kennzahlen'], ['gewerke', 'Gewerke']] },
-  { id: 'bereiche', titel: 'Bereiche', nur: 'niederlassung', unterseiten: [['vergleich', 'Vergleich'], ['objekte', 'Alle Objekte']] },
+  { id: 'bereiche', titel: 'Bereiche', nur: 'niederlassung', unterseiten: [['vergleich', 'Vergleich'], ['entscheidungen', 'Entscheidungen'], ['objekte', 'Alle Objekte']] },
   { id: 'objekte', titel: 'Objekte', nur: 'bereich', unterseiten: [['vergleich', 'Vergleich'], ['objektleitungen', 'Objektleitungen'], ['anlegen', 'Objekt anlegen']] },
   { id: 'entscheidungen', titel: 'Entscheidungen', nur: 'bereich', unterseiten: [['offen', 'Wartet auf Sie'], ['erinnert', 'Schon erinnert']] },
   { id: 'termine', titel: 'Termine', unterseiten: [['vorschau', 'Vorschau'], ['ueberfaellig', 'Überfällig'], ['beauftragung-offen', 'Beauftragung offen']] },

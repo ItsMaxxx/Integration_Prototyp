@@ -102,13 +102,49 @@ export function vergabeGesichert(termine, heute = heuteIso()) {
 }
 
 // Stand eines Objekts. Die Regel gilt auf allen Ebenen gleich, damit die Summen der Bereiche die der Niederlassung ergeben.
+//   ohne_plan    keine Termine, also kein LV eingelesen: Es gibt nichts, woran man das Objekt messen könnte
 //   eingreifen   SV-Prüfung überfällig oder Nachweisquote unter der Grenze
 //   beobachten   Wartung überfällig, Vergabe der nächsten 6 Monate offen oder Prüffall offen
 //   im_plan      sonst
-export function objektStand({ svUeberfaellig, wartungUeberfaellig, quote, vergabe, prueffaelle }, eingreifenUnter = ZIELE_STANDARD.eingreifenUnter) {
+export function objektStand({ ohnePlan = false, svUeberfaellig, wartungUeberfaellig, quote, vergabe, prueffaelle }, eingreifenUnter = ZIELE_STANDARD.eingreifenUnter) {
+  if (ohnePlan) return "ohne_plan";
   if (svUeberfaellig > 0 || (quote !== null && quote < eingreifenUnter)) return "eingreifen";
   if (wartungUeberfaellig > 0 || vergabe.gesichert < vergabe.gesamt || prueffaelle > 0) return "beobachten";
   return "im_plan";
+}
+
+// Monate unter Ziel bzw. unter der Eingreifgrenze, gezählt über die Monatsenden der letzten n Monate (der laufende Monat
+// mit dem heutigen Stand). Trennt den einen schlechten Monat vom Dauerzustand. Monate ohne Quote zählen nicht.
+export function monateUnter(termine, { zielQuote, eingreifenUnter }, n = 6, heute = heuteIso()) {
+  const punkte = verlauf(termine, n, heute).map((p) => p.quote).filter((q) => q !== null);
+  return {
+    monate: n,
+    unterZiel: punkte.filter((q) => q < zielQuote).length,
+    unterGrenze: punkte.filter((q) => q < eingreifenUnter).length,
+  };
+}
+
+// Ab wann ein Fall für die Niederlassung zählt: eine SV-Prüfung, die länger als die obere Altersgrenze (90 Tage)
+// überfällig ist, und eine Entscheidung (Freigabe, Prüffall), die länger als ENTSCHEIDUNG_TAGE offen liegt.
+export const ENTSCHEIDUNG_TAGE = 14;
+
+// Ab so vielen der letzten 6 Monatsenden unter Ziel gilt die Quote als dauerhaft zu niedrig
+export const DAUER_MONATE = 3;
+
+// Gründe, aus denen ein Bereich die Aufmerksamkeit der Niederlassung braucht. Leere Liste = keiner.
+//   quote          Nachweisquote unter der Eingreifgrenze
+//   dauer          Nachweisquote an mindestens DAUER_MONATE der letzten 6 Monatsenden unter Ziel
+//   sv             SV-Prüfung länger als 90 Tage überfällig
+//   entscheidung   Freigabe oder Prüffall länger als ENTSCHEIDUNG_TAGE offen
+//   zustaendigkeit ohne Bereichsleitung, Objekt ohne Objektleitung oder ohne Plan
+export function bereichGruende({ quote, unterZiel = 0, svUeber90, entscheidungenLange, ohneBereichsleitung, ohneObjektleitung, ohnePlan }, eingreifenUnter) {
+  const gruende = [];
+  if (quote !== null && quote < eingreifenUnter) gruende.push("quote");
+  else if (unterZiel >= DAUER_MONATE) gruende.push("dauer");
+  if (svUeber90 > 0) gruende.push("sv");
+  if (entscheidungenLange > 0) gruende.push("entscheidung");
+  if (ohneBereichsleitung || ohneObjektleitung > 0 || ohnePlan > 0) gruende.push("zustaendigkeit");
+  return gruende;
 }
 
 // Überblick für ein Objekt, einen Bereich oder eine Niederlassung
@@ -128,6 +164,7 @@ export function ueberblick(termine, heute = heuteIso()) {
     svObjekte: new Set(sv.map((t) => t.objekt_id)).size,
     svAeltesterTage: sv.length ? Math.max(...sv.map((t) => tageZwischen(t.faellig_am, heute))) : 0,
     alter: altersklassen(termine, heute),
+    svAlter: altersklassen(sv, heute),
     verspaetet: termine.filter(istVerspaetet).length,
     vergabe: vergabeGesichert(termine, heute),
   };
@@ -156,21 +193,23 @@ export function gewerkMatrix(termine, spalteVon, metrik = "ueberfaellig", heute 
 
 // Pünktlichkeit je ausführender Firma, letzte 12 Monate: Nachweis lag bis zur Frist in PROOFM vor.
 // Interne Teams erscheinen als eine Zeile. Die schwächsten stehen zuerst.
-export function puenktlichkeit(termine, heute = heuteIso()) {
+// bereichVon (optional): Termin → Bereich; dann zählt bereiche, in wie vielen Bereichen die Firma arbeitet.
+export function puenktlichkeit(termine, heute = heuteIso(), bereichVon = null) {
   const ab = plusMonate(heute, -12);
   const firmen = new Map();
   for (const t of termine) {
     if (t.faellig_am < ab || t.faellig_am >= heute) continue;
     const name = t.nachunternehmer_firma || (istVergeben(t) ? "intern, eigene Teams" : null);
     if (!name) continue;
-    if (!firmen.has(name)) firmen.set(name, { firma: name, nachunternehmerId: t.nachunternehmer_id || null, gewerke: new Set(), termine: 0, puenktlich: 0, ueberfaellig: 0 });
+    if (!firmen.has(name)) firmen.set(name, { firma: name, nachunternehmerId: t.nachunternehmer_id || null, gewerke: new Set(), bereiche: new Set(), termine: 0, puenktlich: 0, ueberfaellig: 0 });
     const f = firmen.get(name);
     if (t.gewerk) f.gewerke.add(t.gewerk);
+    if (bereichVon) f.bereiche.add(bereichVon(t));
     f.termine++;
     if (t.status === "nachgewiesen" && nachweisAm(t) <= t.faellig_am) f.puenktlich++;
     if (istUeberfaellig(t, heute)) f.ueberfaellig++;
   }
   return [...firmen.values()]
-    .map((f) => ({ ...f, gewerke: [...f.gewerke].sort(), prozent: prozent(f.puenktlich, f.termine) }))
+    .map((f) => ({ ...f, gewerke: [...f.gewerke].sort(), bereiche: bereichVon ? f.bereiche.size : null, prozent: prozent(f.puenktlich, f.termine) }))
     .sort((a, b) => a.prozent - b.prozent || b.termine - a.termine);
 }

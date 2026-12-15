@@ -278,6 +278,11 @@ td select {
   background: rgba(255, 100, 100, 0.15);
   color: var(--rot);
 }
+.chip--grau {
+  /* ohne Plan: kein Zustand, sondern eine Lücke; gestrichelt statt farbig */
+  background: transparent;
+  border: 1px dashed var(--text-leise);
+}
 .chip--blau {
   background: rgba(74, 163, 223, 0.15);
   color: var(--blau);

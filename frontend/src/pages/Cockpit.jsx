@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { baueAdresse, mitSicht } from '../lib/adresse'
-import { BEGRIFFE, STAND, standRegel } from '../begriffe'
+import { aufmerksamkeitRegel, BEGRIFFE, grundText, STAND, standRegel } from '../begriffe'
 import { ALTER, Balkenliste, BILANZ, bilanzSatz, Bullet, Monatssaeulen, Sparkline } from '../components/Diagramme'
 import Kennzahl from '../components/Kennzahl'
 import { Bereichsfilter, Kopf, mehrzahl, nachBereich, ohneCent, quoteFarbe, quoteText, trend, useFilter } from '../components/Leitung'
-import Quotenverlauf from '../components/Quotenverlauf'
 import { Segmente } from './Uebersicht'
 import './Cockpit.css'
 
@@ -35,22 +34,46 @@ const vormonat = (n) =>
   n === null ? 'kein Vergleich zum Vormonat' : n === 0 ? 'unverändert zum Vormonat' : `${trend(n)} ${Math.abs(n) === 1 ? 'Punkt' : 'Punkte'} zum Vormonat`
 
 function Kennzahlen({ kontext, daten }) {
-  const { kennzahlen: k, ziele, einheit, bereiche, entscheidungenOffen } = daten
+  const { kennzahlen: k, ziele, einheit, bereiche = [], entscheidungenOffen } = daten
   const istNiederlassung = einheit.typ === 'niederlassung'
   // Die Niederlassung sieht einen Bereich, ohne dessen Entscheidungen zu treffen
   const bereichDerNiederlassung = !istNiederlassung && kontext.leitung === 'niederlassung'
   const adresse = (modul, unterseite, filter) => baueAdresse(kontext.basis, modul, unterseite, null, { bereich: kontext.bereichWahl?.slug, ...filter })
   const bereichsleitung = kontext.leitung === 'bereich'
+  const aufmerksam = istNiederlassung ? bereiche.filter((b) => b.gruende?.length) : []
+  const luecken = k.zustaendigkeit || {}
+  const luckenSatz = [
+    luecken.ohneBereichsleitung > 0 && `${mehrzahl(luecken.ohneBereichsleitung, 'Bereich', 'Bereiche')} ohne Bereichsleitung`,
+    luecken.ohneObjektleitung > 0 && `${mehrzahl(luecken.ohneObjektleitung, 'Objekt', 'Objekte')} ohne Objektleitung`,
+    luecken.ohnePlan > 0 && `${mehrzahl(luecken.ohnePlan, 'Objekt', 'Objekte')} ohne Plan`,
+  ].filter(Boolean).join(', ')
   const svHinweis =
     k.svUeberfaellig === 0
       ? 'nichts überfällig'
-      : `in ${mehrzahl(k.svObjekte, 'Objekt', 'Objekten')}${istNiederlassung ? ` und ${mehrzahl(k.svBereiche, 'Bereich', 'Bereichen')}` : ''}, ältester Fall ${mehrzahl(k.svAeltesterTage, 'Tag', 'Tage')}`
+      : `in ${mehrzahl(k.svObjekte, 'Objekt', 'Objekten')}${istNiederlassung ? ` und ${mehrzahl(k.svBereiche, 'Bereich', 'Bereichen')}` : ''}, ältester Fall ${mehrzahl(k.svAeltesterTage, 'Tag', 'Tage')}${k.svAlter?.ueber90 > 0 ? `, davon ${k.svAlter.ueber90} über 90 Tage` : ''}`
 
   return (
     <div className="seite cockpit">
       {istNiederlassung ? (
         <Kopf titel={`${einheit.name}: Nachweisquote ${quoteText(k.quote)}, Ziel ${ziele.zielQuote} %`}>
+          {aufmerksam.length === 0 ? (
+            'Kein Bereich braucht derzeit Ihre Aufmerksamkeit.'
+          ) : (
+            <>
+              <Link to={baueAdresse(kontext.basis, 'bereiche', 'vergleich', null, { sort: 'aufmerksamkeit' })}>
+                {mehrzahl(aufmerksam.length, 'Bereich braucht', 'Bereiche brauchen')} Ihre Aufmerksamkeit
+              </Link>
+              .{' '}
+              {aufmerksam.map((b) => (
+                <span key={b.id}>
+                  <Link to={baueAdresse(kontext.basis, 'uebersicht', null, null, { bereich: b.slug })}>{b.name}</Link>
+                  : {b.gruende.map((g) => grundText(g, b)).join('; ')}.{' '}
+                </span>
+              ))}
+            </>
+          )}{' '}
           {k.svUeberfaellig === 0 ? 'Keine SV-Prüfung ist überfällig.' : `${mehrzahl(k.svUeberfaellig, 'SV-Prüfung ist', 'SV-Prüfungen sind')} überfällig.`}
+          <span className="leise"> {aufmerksamkeitRegel}</span>
         </Kopf>
       ) : bereichDerNiederlassung ? (
         <Kopf titel={`${einheit.name}: Nachweisquote ${quoteText(k.quote)}, Ziel ${ziele.zielQuote} %`}>
@@ -78,7 +101,7 @@ function Kennzahlen({ kontext, daten }) {
           grafik={<Bullet wert={k.quote} ziel={ziele.zielQuote} grenze={ziele.eingreifenUnter} />}
           hinweis={`Ziel ${ziele.zielQuote} %, Eingreifen unter ${ziele.eingreifenUnter} % · ${vormonat(k.zumVormonat)} · davon ${k.verspaetet} verspätet erfüllt`}
           info={BEGRIFFE.nachweisquote.erklaerung}
-          to={bereichsleitung ? baueAdresse(kontext.basis, 'objekte', null, null, { sort: 'quote' }) : undefined}
+          to={bereichsleitung ? baueAdresse(kontext.basis, 'objekte', null, null, { sort: 'quote' }) : istNiederlassung ? baueAdresse(kontext.basis, 'bereiche', 'vergleich', null, { sort: 'quote' }) : undefined}
         />
         <Kennzahl
           titel={istNiederlassung ? 'Haftungsrisiko: SV-Prüfungen überfällig' : 'SV-Prüfungen überfällig'}
@@ -99,7 +122,7 @@ function Kennzahlen({ kontext, daten }) {
           <Kennzahl
             titel="Objekte im Plan"
             wert={`${k.stand.im_plan} von ${k.stand.gesamt}`}
-            hinweis={`eingreifen: ${k.stand.eingreifen}, beobachten: ${k.stand.beobachten}`}
+            hinweis={`eingreifen: ${k.stand.eingreifen}, beobachten: ${k.stand.beobachten}${k.stand.ohne_plan > 0 ? `, ohne Plan: ${k.stand.ohne_plan}` : ''}${luckenSatz ? `. Zuständigkeit ungeklärt: ${luckenSatz}.` : ''}`}
             info={standRegel(ziele.eingreifenUnter)}
             to={adresse('bereiche', istNiederlassung ? 'vergleich' : 'objekte')}
           />
@@ -115,7 +138,6 @@ function Kennzahlen({ kontext, daten }) {
       </div>
 
       <Verlauf kontext={kontext} daten={daten} />
-      {istNiederlassung && <Bereichskarten bereiche={bereiche} ziele={ziele} kontext={kontext} />}
     </div>
   )
 }
@@ -159,7 +181,9 @@ function Verlauf({ kontext, daten }) {
   }, [kontext.sicht, zeitraum, gewerk, leistung])
 
   const istNiederlassung = daten.einheit.typ === 'niederlassung'
-  const jeObjekt = verlauf?.ueberfaelligJeObjekt || []
+  const nachBereichen = istNiederlassung && !kontext.bereichWahl
+  const jeObjekt = (nachBereichen ? verlauf?.ueberfaelligJeBereich : verlauf?.ueberfaelligJeObjekt) || []
+  const leitungen = Object.fromEntries((daten.bereiche || []).map((b) => [b.id, b.bereichsleitung]))
   // Ziele in den Terminlisten: dort heißt das Gewerk mit Namen, die Leistung „art“
   const gewerkName = daten.gewerke.find((g) => g.slug === gewerk)?.name
   const terminFilter = { bereich: kontext.bereichWahl?.slug, gewerk: gewerkName, art: leistung === 'alle' ? undefined : leistung }
@@ -168,15 +192,6 @@ function Verlauf({ kontext, daten }) {
     <>
       {!verlauf ? (
         <div className="laden">Lade Diagramme …</div>
-      ) : istNiederlassung ? (
-        <section className="karte">
-          <div className="karte__kopfzeile">
-            <h2>Nachweisquote je Bereich, letzte {zeitraum} Monate</h2>
-            <Segmente titel="Zeitraum" wert={zeitraum} optionen={ZEITRAEUME} onWahl={(w) => setze('zeitraum', w, '12')} />
-          </div>
-          <p className="leise">Anteil der fälligen Termine mit Nachweis, jeweils zum Monatsende; der letzte Wert entspricht dem heutigen Stand.</p>
-          <Quotenverlauf reihen={verlauf.reihen} gesamt={verlauf.gesamt} ziel={daten.ziele.zielQuote} />
-        </section>
       ) : (
         <div className="raster raster--2">
           <section className="karte">
@@ -193,29 +208,30 @@ function Verlauf({ kontext, daten }) {
             />
           </section>
           <section className="karte">
-            <h2>Überfällige Termine je Objekt nach Dauer</h2>
+            <h2>{nachBereichen ? 'Überfällige Termine je Bereich nach Dauer' : 'Überfällige Termine je Objekt nach Dauer'}</h2>
             <p className="leise">
-              Stand heute, insgesamt {jeObjekt.reduce((s, o) => s + o.anzahl, 0)}. Der Objektname öffnet das Objektblatt, der Balken die Liste der überfälligen
+              Stand heute, insgesamt {jeObjekt.reduce((s, o) => s + o.anzahl, 0)}. {nachBereichen ? 'Der Bereichsname öffnet die Übersicht des Bereichs' : 'Der Objektname öffnet das Objektblatt'}, der Balken die Liste der überfälligen
               Termine.
             </p>
             <Balkenliste
               segmente={ALTER}
+              spalteName={nachBereichen ? 'Bereich' : 'Objekt'}
               einheit="überfällig"
               leer="Keine überfälligen Termine."
               zeilen={jeObjekt.map((o) => ({
                 id: o.id,
                 name: o.name,
-                nameTo: baueAdresse(o.pfad, 'uebersicht'),
-                unter: o.objektleitung ? `Objektleitung ${o.objektleitung}` : 'ohne Objektleitung',
+                nameTo: nachBereichen ? baueAdresse(kontext.basis, 'uebersicht', null, null, { bereich: o.slug }) : baueAdresse(o.pfad, 'uebersicht'),
+                unter: nachBereichen ? (leitungen[o.id] ? `Bereichsleitung ${leitungen[o.id]}` : 'ohne Bereichsleitung') : o.objektleitung ? `Objektleitung ${o.objektleitung}` : 'ohne Objektleitung',
                 werte: o.alter,
-                balkenTo: zurListe({ objekt: o.slug }),
+                balkenTo: nachBereichen ? zurListe({ bereich: o.slug }) : zurListe({ objekt: o.slug }),
                 zusatz: o.sv ? `· ${o.sv} SV` : null,
                 hinweis: o.sv ? `davon ${mehrzahl(o.sv, 'SV-Prüfung', 'SV-Prüfungen')}` : null,
               }))}
             />
             <p style={{ marginBottom: 0 }}>
-              <Link to={kontext.leitung === 'niederlassung' ? baueAdresse(kontext.basis, 'bereiche', 'objekte', null, { bereich: kontext.bereichWahl?.slug }) : baueAdresse(kontext.basis, 'objekte')}>
-                Alle Objekte vergleichen
+              <Link to={nachBereichen ? baueAdresse(kontext.basis, 'bereiche', 'vergleich') : kontext.leitung === 'niederlassung' ? baueAdresse(kontext.basis, 'bereiche', 'objekte', null, { bereich: kontext.bereichWahl?.slug }) : baueAdresse(kontext.basis, 'objekte')}>
+                {nachBereichen ? 'Alle Bereiche vergleichen' : 'Alle Objekte vergleichen'}
               </Link>
             </p>
           </section>
@@ -225,35 +241,8 @@ function Verlauf({ kontext, daten }) {
   )
 }
 
-// Eine Karte je Bereich, die schwächste Quote zuerst; „Bereich ansehen“ filtert die Übersicht auf ihn
-export function Bereichskarten({ bereiche, ziele, kontext }) {
-  const reihenfolge = [...bereiche].sort((a, b) => (a.quote ?? 101) - (b.quote ?? 101) || a.name.localeCompare(b.name))
-  return (
-    <section>
-      <h2>Bereiche</h2>
-      <p className="leise">Die schwächste Nachweisquote zuerst.</p>
-      <div className="raster raster--3">
-        {reihenfolge.map((b) => (
-          <div key={b.id} className="karte bereichskarte">
-            <div className="bereichskarte__kopf">
-              <div><strong>{b.name}</strong><div className="leise">{mehrzahl(b.stand.gesamt, 'Objekt', 'Objekte')}</div></div>
-              <span className={`bereichskarte__quote text-${quoteFarbe(b.quote, ziele) || 'leise'}`}>{quoteText(b.quote)}</span>
-            </div>
-            <dl>
-              <dt>Zum Vormonat</dt><dd>{trend(b.zumVormonat)}</dd>
-              <dt>SV-Prüfungen überfällig</dt><dd className={b.svUeberfaellig ? 'text-rot' : ''}>{b.svUeberfaellig}</dd>
-              <dt>Objekte eingreifen / beobachten</dt><dd>{b.stand.eingreifen} / {b.stand.beobachten}</dd>
-              <dt>Vergabe 6 Monate</dt><dd>{b.vergabe.gesichert} von {b.vergabe.gesamt}</dd>
-            </dl>
-            <Link className="btn btn--klein" to={baueAdresse(kontext.basis, 'uebersicht', null, null, { bereich: b.slug })}>Bereich ansehen</Link>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-const DRINGLICHKEIT = { eingreifen: 0, beobachten: 1, im_plan: 2 }
+// Ohne Plan direkt nach „eingreifen“: Ein Objekt ohne LV lässt sich an nichts messen
+const DRINGLICHKEIT = { eingreifen: 0, ohne_plan: 1, beobachten: 2, im_plan: 3 }
 const nachQuote = (a, b) => (a.quote ?? 101) - (b.quote ?? 101)
 const absteigend = (feld) => (a, b) => feld(b) - feld(a)
 
@@ -290,7 +279,7 @@ export function Objekttabelle({ objekte, ziele, bereiche, filter }) {
     .filter((o) => stand === 'alle' || o.stand === stand)
     .sort((a, b) => SORTIERUNG[sortierung](a, b) || a.name.localeCompare(b.name, 'de'))
   const bereichName = bereiche && Object.fromEntries(bereiche.map((b) => [b.id, b.name]))
-  const standOptionen = [['alle', 'Alle'], ['eingreifen', 'Eingreifen'], ['beobachten', 'Beobachten'], ['im_plan', 'Im Plan']]
+  const standOptionen = [['alle', 'Alle'], ['eingreifen', 'Eingreifen'], ['beobachten', 'Beobachten'], ['im_plan', 'Im Plan'], ['ohne_plan', 'Ohne Plan']]
 
   return (
     <section className="karte">

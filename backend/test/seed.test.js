@@ -43,7 +43,7 @@ for (const datum of ["2026-12-14", "2027-01-01", "2027-01-31", "2027-02-28", "20
       ["Bereich Aschaffenburg", 6], ["Bereich Bad Homburg", 7], ["Bereich Darmstadt", 6], ["Bereich Frankfurt", 6], ["Bereich Friedberg", 7],
       ["Bereich Hanau", 6], ["Bereich Mainz", 7], ["Bereich Offenbach", 6], ["Bereich Rüsselsheim", 6], ["Bereich Wiesbaden", 7],
     ]);
-    assert.deepEqual(k.stand, { eingreifen: 9, beobachten: 14, im_plan: 41, gesamt: 64 });
+    assert.deepEqual(k.stand, { ohne_plan: 0, eingreifen: 9, beobachten: 14, im_plan: 41, gesamt: 64 });
     assert.equal(k.svUeberfaellig, 6);
     assert.equal(k.ueberfaellig, 45);
     assert.ok(k.quote >= 85 && k.quote < ziele.zielQuote, `Nachweisquote ${k.quote} %`);
@@ -52,7 +52,15 @@ for (const datum of ["2026-12-14", "2027-01-01", "2027-01-31", "2027-02-28", "20
 
     // Frankfurt ist der Bereich des Demo-Kontos: Durchgang und Produkttest rechnen mit diesen Zahlen
     const frankfurt = bereiche.find((b) => b.slug === "frankfurt");
-    assert.deepEqual([frankfurt.stand, frankfurt.ueberfaellig, frankfurt.svUeberfaellig], [{ eingreifen: 2, beobachten: 2, im_plan: 2, gesamt: 6 }, 8, 2]);
+    assert.deepEqual([frankfurt.stand, frankfurt.ueberfaellig, frankfurt.svUeberfaellig], [{ ohne_plan: 0, eingreifen: 2, beobachten: 2, im_plan: 2, gesamt: 6 }, 8, 2]);
+
+    // Niederlassung: jeder Bereich hat eine Bereichsleitung; nur Offenbach braucht Aufmerksamkeit (Quote dauerhaft unter Ziel)
+    assert.ok(bereiche.every((b) => b.bereichsleitung));
+    assert.deepEqual(k.zustaendigkeit, { ohneBereichsleitung: 0, ohneObjektleitung: 0, ohnePlan: 0 });
+    const auffaellig = bereiche.filter((b) => b.gruende.length);
+    assert.deepEqual(auffaellig.map((b) => b.slug), ["offenbach"]);
+    assert.ok(auffaellig[0].gruende.includes("dauer"), auffaellig[0].gruende.join(", "));
+    assert.equal(k.bereicheAufmerksamkeit, 1);
 
     const anzahl = (art) => faelle.filter((f) => f.art === art).length;
     assert.deepEqual([anzahl("freigabe"), anzahl("sv"), anzahl("prueffall")], [4, 6, 3]);
@@ -78,14 +86,15 @@ test("Prüffälle schlagen die richtige Anlage vor, Mängel haben einen Verlauf 
   }
 });
 
-test("Drei Demo-Konten, je Ebene eines; erfundene Objektleitungen können sich nicht anmelden und bekommen keine E-Mails", (t) => {
+test("Drei Demo-Konten, je Ebene eines; erfundene Objekt- und Bereichsleitungen können sich nicht anmelden und bekommen keine E-Mails", (t) => {
   t.after(() => mock.timers.reset());
   seedeAm("2026-12-14");
   const [demo, ...erfunden] = q.getAlleBenutzer();
   const leitungen = erfunden.splice(-2);
-  assert.equal(erfunden.length, 63);
+  assert.equal(erfunden.length, 63 + 9, "63 Objektleitungen und 9 Bereichsleitungen");
   for (const b of erfunden) {
     assert.equal(login(b.email, "gesperrt", "objektleitung").success, false);
+    assert.equal(login(b.email, "gesperrt", "bereichsleitung").success, false);
     assert.deepEqual(faelligeMails(b), []);
   }
 
@@ -97,7 +106,9 @@ test("Drei Demo-Konten, je Ebene eines; erfundene Objektleitungen können sich n
   });
 
   // Jede Objektleitung hat genau ein Objekt
-  const jeLeitung = [demo, ...erfunden].map((b) => sichtbareObjekte({ id: b.id, rolle: "objektleitung" }).length);
+  const objektleitungen = erfunden.filter((b) => q.getRollen(b.id).some((r) => r.rolle === "objektleitung"));
+  assert.equal(objektleitungen.length, 63);
+  const jeLeitung = [demo, ...objektleitungen].map((b) => sichtbareObjekte({ id: b.id, rolle: "objektleitung" }).length);
   assert.deepEqual(new Set(jeLeitung), new Set([1]));
   const { user } = login(demo.email, "nur-im-test", "objektleitung");
   assert.equal(heimFuer(user), "/rhein-main/frankfurt/mainzer-landstrasse");

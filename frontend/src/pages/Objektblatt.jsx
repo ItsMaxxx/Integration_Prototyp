@@ -41,7 +41,7 @@ export default function Objektblatt({ kontext }) {
     <div className="seite cockpit">
       <div className="seite__kopf">
         <div>
-          <h1>{o.name} {o.anlagen > 0 && <span className={`chip ${STAND[o.stand][0]}`}>{STAND[o.stand][1]}</span>}</h1>
+          <h1>{o.name} <span className={`chip ${STAND[o.stand][0]}`}>{STAND[o.stand][1]}</span></h1>
           <p className="untertitel">{[o.adresse, o.auftraggeber && `Auftraggeber: ${o.auftraggeber}`].filter(Boolean).join(' · ')}</p>
           <p className="untertitel">
             {o.objektleitung ? (

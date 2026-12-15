@@ -86,6 +86,20 @@ const person = (name) => ({
 
 // Eine Objektleitung hat genau ein Objekt. Diese hier können sich nicht anmelden und bekommen keine E-Mails.
 // Das Objekt ohne Objektleitung (Bürohaus Mainzer Landstraße) gehört der Demo-Objektleitung aus der .env.
+// Erfundene Bereichsleitungen der übrigen Bereiche (Frankfurt hat das Demo-Konto der Bereichsleitung). Sie können sich
+// nicht anmelden; die Niederlassung sieht sie als Ansprechpartner je Bereich.
+export const BEREICHSLEITUNGEN = {
+  wiesbaden: { name: "Markus Lehmann", email: "markus.lehmann@demo.example" },
+  darmstadt: { name: "Sabine Koch", email: "sabine.koch@demo.example" },
+  mainz: { name: "Daniel Weber", email: "daniel.weber@demo.example" },
+  offenbach: { name: "Andrea Schäfer", email: "andrea.schaefer@demo.example" },
+  hanau: { name: "Michael Becker", email: "michael.becker@demo.example" },
+  "bad-homburg": { name: "Katrin Meyer", email: "katrin.meyer@demo.example" },
+  ruesselsheim: { name: "Stefan Wagner", email: "stefan.wagner@demo.example" },
+  aschaffenburg: { name: "Julia Zimmermann", email: "julia.zimmermann@demo.example" },
+  friedberg: { name: "Oliver Hartung", email: "oliver.hartung@demo.example" },
+};
+
 export const OBJEKTLEITUNGEN = {
   hartmann: { name: "Nina Hartmann", email: "nina.hartmann@demo.example" },
   kraemer: { name: "Jana Krämer", email: "jana.kraemer@demo.example" },

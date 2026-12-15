@@ -136,6 +136,16 @@ export const insertRolle = ({ benutzerId, rolle, einheitId }) =>
   db.prepare(`INSERT INTO benutzer_rollen (benutzer_id, rolle, einheit_id) VALUES (?, ?, ?)`).run(benutzerId, rolle, einheitId ?? null)
     .lastInsertRowid;
 
+// Bereichsleitungen je Einheit (für die Niederlassung: wer ist Ansprechpartner eines Bereichs)
+export const getBereichsleitungen = () =>
+  db
+    .prepare(
+      `SELECT r.einheit_id, b.id AS benutzer_id, b.name, b.email
+       FROM benutzer_rollen r JOIN benutzer b ON b.id = r.benutzer_id
+       WHERE r.rolle = 'bereichsleitung' ORDER BY r.id`,
+    )
+    .all();
+
 // Alle Objektleitungen mit ihrem Objekt (null = frei). Hat jemand mehrere, erscheint jedes in einer eigenen Zeile.
 export const getObjektleitungen = () =>
   db

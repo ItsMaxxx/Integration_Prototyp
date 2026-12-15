@@ -4,13 +4,6 @@
 .text-gelb { color: var(--gelb); font-weight: 600; }
 .text-leise { color: var(--text-leise); }
 
-.bereichskarte { display: flex; flex-direction: column; gap: 0.8rem; align-items: stretch; }
-.bereichskarte__kopf { display: flex; align-items: center; gap: 0.6rem; }
-.bereichskarte__quote { margin-left: auto; font-size: 1.5rem; font-weight: 700; }
-.bereichskarte dl { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; margin: 0; font-size: 0.9rem; }
-.bereichskarte dt { color: var(--text-leise); }
-.bereichskarte dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.bereichskarte .btn { align-self: flex-start; }
 
 .objekttabelle th { white-space: normal; vertical-align: bottom; }
 .objekttabelle td:first-child { min-width: 210px; }

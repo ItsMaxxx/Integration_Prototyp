@@ -43,12 +43,19 @@ router.get("/api/objekte/:id/kennzahlen", requireAuth, requireZugriff("objekt"),
   res.json({ success: true, ...cockpitModel.objektKennzahlen(Number(req.params.id), filterAus(req.query)) });
 });
 
-// API-Endpunkt: hochgestufte Fälle (nur für Bereiche; die Niederlassung sieht keine Einzelfälle)
+// API-Endpunkt: hochgestufte Fälle eines Bereichs oder einer Niederlassung. Entscheiden (freigeben, erinnern) darf nur
+// die Bereichsleitung; die Niederlassung liest sie, um zu sehen, ob in den Bereichen entschieden wird. Sie bekommt dazu
+// die Summen je Bereich.
 router.get("/api/entscheidungen", requireAuth, requireEinheit(), (req, res) => {
-  if (req.einheit.typ !== "bereich") {
-    return res.status(400).json({ success: false, message: "Entscheidungen gibt es nur auf der Ebene eines Bereichs." });
+  if (!["bereich", "niederlassung"].includes(req.einheit.typ)) {
+    return res.status(400).json({ success: false, message: "Entscheidungen gibt es nur für einen Bereich oder eine Niederlassung." });
   }
-  res.json({ success: true, entscheidungen: cockpitModel.entscheidungen(req.objektIds), ziele: zugriffModel.ziele(req.einheit.id) });
+  const entscheidungen = cockpitModel.entscheidungen(req.objektIds);
+  const bereiche = db
+    .getAlleEinheiten()
+    .filter((e) => e.typ === "bereich" && (e.id === req.einheit.id || e.parent_id === req.einheit.id))
+    .map((b) => ({ id: b.id, name: b.name, slug: b.slug, ...cockpitModel.entscheidungenSumme(entscheidungen.filter((f) => f.bereichId === b.id)) }));
+  res.json({ success: true, entscheidungen, bereiche, ziele: zugriffModel.ziele(req.einheit.id) });
 });
 
 // API-Endpunkt: Nachweisquote je Monatsende. ?monate=6|12|24&gewerk=brandschutz&leistung=sv|wartung

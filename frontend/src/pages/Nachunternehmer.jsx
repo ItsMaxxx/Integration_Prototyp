@@ -37,6 +37,7 @@ function Puenktlichkeit({ kontext }) {
   useEffect(() => {
     api(mitSicht(`/api/nachunternehmer/kennzahlen?gewerk=${encodeURIComponent(gewerk)}&leistung=${leistung}`, { sicht })).then((d) => d.success && setDaten(d))
   }, [sicht, gewerk, leistung])
+  const mitBereichen = kontext.leitung === 'niederlassung' && !kontext.bereichWahl
   if (!daten) return <div className="laden">Lade Pünktlichkeit …</div>
 
   return (
@@ -65,7 +66,7 @@ function Puenktlichkeit({ kontext }) {
           <div className="tabelle-wrapper">
             <table>
               <thead>
-                <tr><th>Firma</th><th>Gewerk</th><th className="zahlspalte">Termine</th><th>Pünktlich nachgewiesen</th><th className="zahlspalte">Jetzt überfällig</th><th className="zahlspalte">Berichte mit Lücken</th><th>Einschätzung</th></tr>
+                <tr><th>Firma</th><th>Gewerk</th><th className="zahlspalte">Termine</th>{mitBereichen && <th className="zahlspalte">Bereiche</th>}<th>Pünktlich nachgewiesen</th><th className="zahlspalte">Jetzt überfällig</th><th className="zahlspalte">Berichte mit Lücken</th><th>Einschätzung</th></tr>
               </thead>
               <tbody>
                 {daten.firmen.map((f) => {
@@ -75,6 +76,7 @@ function Puenktlichkeit({ kontext }) {
                       <td><Link to={baueAdresse(kontext.basis, 'nachunternehmer', 'wer-macht-was', null, { firma: f.firma, objekt: objekt?.slug })}><strong>{f.firma}</strong></Link></td>
                       <td className="leise">{f.gewerke.join(', ')}</td>
                       <td className="zahlspalte">{f.termine}</td>
+                      {mitBereichen && <td className="zahlspalte">{f.bereiche ? `in ${f.bereiche} ${f.bereiche === 1 ? 'Bereich' : 'Bereichen'}` : '–'}</td>}
                       <td>
                         <div className="puenktlich">
                           <span className="puenktlich__spur" title="gestrichelt: Ziel 95 %"><span className={`puenktlich__balken puenktlich__balken--${farbe}`} style={{ width: `${f.prozent}%` }} /></span>
@@ -94,6 +96,7 @@ function Puenktlichkeit({ kontext }) {
         <p className="leise">
           Betrachtet werden Fristen der letzten 12 Monate. Pünktlich nachgewiesen: Der Nachweis lag bis zur Frist in PROOFM vor. Berichte mit Lücken: Beim Eingang über die Upload-Seite fehlte mindestens eine Pflichtangabe.
           Bei geringer Terminanzahl ist die Einschätzung nur bedingt aussagekräftig.
+          {mitBereichen && ' Firmen, die in vielen Bereichen arbeiten, können Gegenstand von Rahmenverträgen sein.'}
         </p>
       </section>
     </div>

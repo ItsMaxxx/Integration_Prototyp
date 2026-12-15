@@ -13,7 +13,7 @@ import { analysiereText, ordneZu } from "../controller/lib/matcher.js";
 import { pruefeWechsel, STUFEN } from "../controller/lib/mangelStatus.js";
 import { pruefePflichtangaben } from "../controller/lib/pflichtangaben.js";
 import { isoDatum, heuteIso, plusMonate, plusTage, tageZwischen, VORWARNUNG_STANDARD_MONATE } from "../controller/lib/plan.js";
-import { NACHUNTERNEHMER, EINHEITEN, OBJEKTE, OBJEKTLEITUNGEN, ZUVERLAESSIGKEIT } from "./demo-daten.js";
+import { BEREICHSLEITUNGEN, NACHUNTERNEHMER, EINHEITEN, OBJEKTE, OBJEKTLEITUNGEN, ZUVERLAESSIGKEIT } from "./demo-daten.js";
 
 // Füllt eine leere Datenbank mit Ebenen, Demo-Objekten, Anlagen, Nachweis-Historie, Mängeln und Prüffällen,
 // damit Übersichten, Ampel, Verläufe und Entscheidungen sofort etwas zeigen. Alle Daten sind relativ zu heute.
@@ -26,6 +26,7 @@ export function seedDemo() {
   q.transaction(() => {
     const nuIds = NACHUNTERNEHMER.map((nu) => q.insertNachunternehmer(nu));
     const bereiche = legeEinheitenAn();
+    legeBereichsleitungenAn(bereiche);
     const leitungen = legeObjektleitungenAn();
     const zufall = zufallsfolge(2026);
     for (const objekt of OBJEKTE) {
@@ -58,6 +59,17 @@ function legeObjektleitungenAn() {
       return [schluessel, id];
     }),
   );
+}
+
+// Erfundene Bereichsleitungen wie die Objektleitungen: Anmeldung unmöglich, keine Mails
+function legeBereichsleitungenAn(bereiche) {
+  const keineMails = JSON.stringify(Object.fromEntries(Object.keys(BENACHRICHTIGUNGEN).map((k) => [k, false])));
+  for (const [slug, { name, email }] of Object.entries(BEREICHSLEITUNGEN)) {
+    if (!bereiche[slug]) continue;
+    const id = q.insertBenutzer({ name, email, passwortHash: "gesperrt" });
+    q.insertRolle({ benutzerId: id, rolle: "bereichsleitung", einheitId: bereiche[slug] });
+    q.upsertEinstellungen(id, { vorwarnungMonate: VORWARNUNG_STANDARD_MONATE, benachrichtigungen: keineMails });
+  }
 }
 
 function anlegen(objekt, { nuIds, protokollOrdner, zufall }) {

@@ -52,9 +52,6 @@ Start Datenbank, Demo-Konten und Demo-Daten an.
 
 **4. Öffnen:** http://localhost:8080 zeigt den Wegweiser zu den drei Anmeldungen (siehe [Logins](#logins)).
 
-**Alles durchtesten:** [docs/Durchgang.md](docs/Durchgang.md) führt Schritt für Schritt durch alle Funktionen der drei
-Oberflächen und erklärt, warum was wie funktioniert. Projektstand, Entscheidungen, offene Punkte und Unterlagen (Bericht,
-Testprotokolle, Leitfaden Test 3): [docs/Projektstand.md](docs/Projektstand.md).
 
 **Später aktualisieren** (wer schon eine ältere Version laufen hatte):
 ```bash
@@ -126,8 +123,7 @@ Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`
 
 ## Demo-Ablauf (ca. 5 Minuten)
 
-Die Kurzfassung für eine Vorführung. Den vollständigen Durchgang mit allen Funktionen und Erklärungen gibt es in
-[docs/Durchgang.md](docs/Durchgang.md).
+Die Kurzfassung für eine Vorführung.
 
 Die Beispieldateien liegen in `BeispielProtokolle/`. Mit `npm run samples` (Node 24) entstehen frische Dateien
 mit heutigem Datum in `samples/`; für die Demo reichen die mitgelieferten.
@@ -209,7 +205,6 @@ backend (Express, nur im internen Docker-Netz)
 Integration Prototyp/
 ├── docker-compose.yml   .env.example   package.json (npm workspaces)
 ├── BeispielProtokolle/          Beispiel-LVs und -Protokolle
-├── docs/                        Durchgang.md (alle Funktionen), Projektstand.md, Bericht, Testprotokolle, Test 3
 ├── backend/
 │   ├── controller/
 │   │   ├── app.js               Einstieg, Router, Seed beim ersten Start

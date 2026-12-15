@@ -18,3 +18,8 @@ backend/data/
 
 # Build-Ausgabe des Frontends
 frontend/dist/
+
+# Nur lokal: Projektunterlagen, Anleitung und Einstellungen für Claude Code
+docs/
+CLAUDE.md
+.claude/

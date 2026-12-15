@@ -54,7 +54,8 @@ Start Datenbank, Demo-Konten und Demo-Daten an.
 **4. Öffnen:** http://localhost:8080 zeigt den Wegweiser zu den drei Anmeldungen (siehe [Logins](#logins)).
 
 **Alles durchtesten:** [docs/Durchgang.md](docs/Durchgang.md) führt Schritt für Schritt durch alle Funktionen der drei
-Oberflächen und erklärt, warum was wie funktioniert.
+Oberflächen und erklärt, warum was wie funktioniert. Projektstand, Entscheidungen, offene Punkte und Unterlagen (Bericht,
+Testprotokolle, Leitfaden Test 3): [docs/Projektstand.md](docs/Projektstand.md).
 
 **Später aktualisieren:**
 ```bash
@@ -191,7 +192,7 @@ backend (Express, nur im internen Docker-Netz)
 Integration Prototyp/
 ├── docker-compose.yml   .env.example   package.json (npm workspaces)
 ├── BeispielProtokolle/          Beispiel-LVs und -Protokolle
-├── docs/Durchgang.md            Durchgang durch alle Funktionen mit Erklärungen
+├── docs/                        Durchgang.md (alle Funktionen), Projektstand.md, Bericht, Testprotokolle, Test 3
 ├── backend/
 │   ├── controller/
 │   │   ├── app.js               Einstieg, Router, Seed beim ersten Start

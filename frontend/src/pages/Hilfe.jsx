@@ -92,7 +92,8 @@ export default function Hilfe({ session }) {
                 <tr><td><Ampel farbe="gruen" /></td><td>Ein Bericht ist zugeordnet, die Pflicht ist erfüllt.</td></tr>
                 <tr><td><Ampel farbe="gelb" /></td><td>Die Vorwarnzeit läuft und die Leistung ist noch nicht vergeben: jetzt beauftragen.</td></tr>
                 <tr><td><Ampel farbe="rot" /></td><td>Die Frist ist abgelaufen und es fehlt ein Nachweis. Hier droht eine Vertragsstrafe.</td></tr>
-                <tr><td><Ampel farbe="grau" /></td><td>Im Plan: vergeben (beauftragt) oder die Vorwarnzeit hat noch nicht begonnen.</td></tr>
+                <tr><td><Ampel farbe="blau" /></td><td>Die Leistung ist vergeben (Firma oder Kostenstelle eingetragen), die Frist ist noch nicht erreicht.</td></tr>
+                <tr><td><Ampel farbe="grau" /></td><td>In Zukunft: noch nicht vergeben, aber die Vorwarnzeit hat noch nicht begonnen. Es ist noch nichts zu tun.</td></tr>
               </tbody>
             </table>
             <p>{BEGRIFFE.vorwarnzeit.erklaerung} Eine eigene Vorwarnzeit einer Anlage geht vor, danach Ihre persönliche Einstellung.</p>

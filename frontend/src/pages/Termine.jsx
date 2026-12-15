@@ -220,7 +220,7 @@ export function Terminliste({ termine, mitObjekt, pfadVon, jahresplan = false })
               <tr key={t.id}>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {t.ampel === 'rot' && <span className={`diagramm__farbe diagramm__farbe--${alterVon(t).klasse}`} title={`Altersklasse: ${alterVon(t).name}`} style={{ marginRight: '0.4rem' }} />}
-                  <Ampel farbe={t.ampel} text={t.ampel === 'grau' && t.vergeben ? 'beauftragt' : t.ampel === 'rot' ? `${-t.rest_tage} Tage überfällig` : undefined} />
+                  <Ampel farbe={t.ampel} text={t.ampel === 'rot' ? `${-t.rest_tage} Tage überfällig` : undefined} titel={t.ampel === 'grau' && t.warn_ab ? `Beauftragen ab ${t.warn_ab.split('-').reverse().join('.')}` : undefined} />
                 </td>
                 <td>{datum(t.faellig_am)}</td>
                 <td>

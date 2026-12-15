@@ -143,7 +143,7 @@ export function Balkenliste({ zeilen, segmente, einheit = 'Termine', leer = 'Kei
 export const VORSCHAU = [
   { schluessel: 'beauftragt', name: 'Beauftragt', klasse: 'beauftragt' },
   { schluessel: 'jetzt', name: 'Jetzt beauftragen', klasse: 'jetzt' },
-  { schluessel: 'spaeter', name: 'Nicht beauftragt, Vorwarnzeit noch nicht erreicht', klasse: 'spaeter' },
+  { schluessel: 'spaeter', name: 'In Zukunft (nicht beauftragt, Vorwarnzeit noch nicht erreicht)', klasse: 'spaeter' },
 ]
 
 const anteil = (teil, m, segmente) => (summe(m, segmente) ? Math.round((teil / summe(m, segmente)) * 100) : null)

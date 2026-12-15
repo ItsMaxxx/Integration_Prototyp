@@ -97,7 +97,7 @@ function Anlagenkarte({ anlage, objekt }) {
                 <td>{ART[p.art]}</td>
                 <td className="leise">{zyklusText(p.zyklus_monate)}</td>
                 <td className="leise">{t ? `Frist ${datum(t.faellig_am)}` : 'kein offener Termin'}</td>
-                <td>{t && <Ampel farbe={t.ampel} text={t.ampel === 'grau' && t.vergeben ? 'beauftragt' : undefined} />}</td>
+                <td>{t && <Ampel farbe={t.ampel} />}</td>
               </tr>
             )
           })}

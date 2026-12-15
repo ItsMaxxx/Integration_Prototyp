@@ -98,7 +98,7 @@ export function fehlendeAngaben(p) {
     .map(([, name]) => name)
 }
 
-export const AMPEL = { gruen: 'nachgewiesen', gelb: 'jetzt beauftragen', rot: 'überfällig', grau: 'geplant' }
+export const AMPEL = { gruen: 'nachgewiesen', gelb: 'jetzt beauftragen', rot: 'überfällig', blau: 'beauftragt', grau: 'in Zukunft' }
 
 export const ART = { wartung: 'Wartung', sv_pruefung: 'SV-Prüfung', sonstiges: 'Sonstige Leistung' }
 

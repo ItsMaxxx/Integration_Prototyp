@@ -51,10 +51,11 @@ test("eine kürzere persönliche Vorwarnzeit für Wartungen gilt nur für Wartun
   assert.equal(warnBeginn(svPruefung({ art: "wartung" }), vorwarnung), "2027-10-31");
 });
 
-test("vergebene Leistungen werden nie gelb, nur rot nach der Frist", () => {
+test("vergebene Leistungen sind blau (beauftragt), nie gelb, nur rot nach der Frist", () => {
   for (const vergabe of [{ nachunternehmer_id: 3 }, { kostenstelle: "KST 4711" }]) {
     const t = svPruefung(vergabe);
-    assert.equal(ampel(t, "2027-12-30", 9), "grau");
+    assert.equal(ampel(t, "2027-01-15", 9), "blau", "auch vor der Vorwarnzeit");
+    assert.equal(ampel(t, "2027-12-30", 9), "blau");
     assert.equal(ampel(t, "2028-01-01", 9), "rot");
   }
 });
@@ -109,7 +110,7 @@ test("Vorschau gruppiert offene Termine nach Monat und Art, ohne Überfälliges 
     v[0].termine.map((t) => [t.id, t.ampel]),
     [
       [1, "gelb"],
-      [2, "grau"],
+      [2, "blau"],
     ],
   );
 });
@@ -119,7 +120,7 @@ test("Nachweisquote = nachgewiesen ÷ (fällig bis heute + nachgewiesen)", () =>
     svPruefung({ id: 1, faellig_am: "2026-10-31", status: "nachgewiesen" }),
     svPruefung({ id: 2, faellig_am: "2026-11-30", status: "nachgewiesen" }),
     svPruefung({ id: 3, faellig_am: "2026-11-30" }), // rot
-    svPruefung({ id: 4, faellig_am: "2027-12-31", nachunternehmer_id: 1 }), // grau, zählt nicht
+    svPruefung({ id: 4, faellig_am: "2027-12-31", nachunternehmer_id: 1 }), // blau, zählt nicht
   ];
   const k = kennzahlen(termine, "2026-12-09", 9);
   assert.equal(k.nachweisquote, 67);

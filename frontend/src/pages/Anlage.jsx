@@ -131,7 +131,7 @@ function Leistung({ leistung, standard, basis, onGeaendert }) {
     <section className={`karte leistung ${leistung.art === 'sv_pruefung' ? 'leistung--sv' : ''}`}>
       <div className="leistung__kopf">
         <h2>{ART[leistung.art]}{leistung.pos_nr ? ` · Pos. ${leistung.pos_nr}` : ''}</h2>
-        {naechster && <Ampel farbe={naechster.ampel} text={naechster.ampel === 'grau' && naechster.vergeben ? 'beauftragt' : undefined} />}
+        {naechster && <Ampel farbe={naechster.ampel} titel={naechster.ampel === 'grau' ? `Beauftragen ab ${datum(naechster.warn_ab)}` : undefined} />}
       </div>
       <div>
         {zyklusText(leistung.zyklus_monate)}{leistung.norm ? ` nach ${leistung.norm}` : ''} · {leistung.leistung || ''}

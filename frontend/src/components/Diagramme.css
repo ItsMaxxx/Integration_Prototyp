@@ -16,7 +16,7 @@
 .diagramm__farbe--alter-bis90 { background: var(--diagramm-alter-bis90); }
 .diagramm__farbe--alter-bis30 { background: var(--diagramm-alter-bis30); }
 /* Vorschau: Stand der offenen Termine; Schraffur als zweites Merkmal neben Gelb */
-.diagramm__farbe--beauftragt { background: var(--gruen); }
+.diagramm__farbe--beauftragt { background: var(--blau); }
 .diagramm__farbe--jetzt { background: repeating-linear-gradient(45deg, var(--gelb) 0 4px, #c99a2e 4px 6px); }
 .diagramm__farbe--spaeter { background: #5b7690; }
 /* Zuordnung je Kalenderwoche */

@@ -6,7 +6,8 @@
 //   grün  nachgewiesen
 //   rot   Frist überschritten, kein Nachweis
 //   gelb  „Jetzt beauftragen“: Vorwarnzeit läuft und die Leistung ist noch nicht vergeben
-//   grau  im Plan (vergeben oder Vorwarnzeit noch nicht erreicht)
+//   blau  beauftragt: vergeben (Nachunternehmer oder Kostenstelle), Frist noch nicht erreicht
+//   grau  in Zukunft: nicht vergeben, die Vorwarnzeit hat noch nicht begonnen
 
 // Standard-Vorwarnzeit, wenn weder die Anlage noch die Person etwas anderes festlegt (Entscheidung vom 08.12.2026)
 export const VORWARNUNG_STANDARD_MONATE = 9;
@@ -106,7 +107,8 @@ export function warnBeginn(termin, vorwarnung = VORWARNUNG_STANDARD_MONATE) {
 export function ampel(termin, heute = heuteIso(), vorwarnungMonate = VORWARNUNG_STANDARD_MONATE) {
   if (termin.status === "nachgewiesen") return "gruen";
   if (termin.faellig_am < heute) return "rot";
-  if (!istVergeben(termin) && heute >= warnBeginn(termin, vorwarnungMonate)) return "gelb";
+  if (istVergeben(termin)) return "blau";
+  if (heute >= warnBeginn(termin, vorwarnungMonate)) return "gelb";
   return "grau";
 }
 
@@ -142,7 +144,7 @@ export function vorschau(termine, monate, heute = heuteIso(), vorwarnungMonate =
 
 // Nachweisquote = nachgewiesen ÷ (bis heute fällig ∪ bereits nachgewiesen)
 export function kennzahlen(termine, heute = heuteIso(), vorwarnungMonate = VORWARNUNG_STANDARD_MONATE) {
-  const zaehler = { gruen: 0, gelb: 0, rot: 0, grau: 0 };
+  const zaehler = { gruen: 0, gelb: 0, rot: 0, blau: 0, grau: 0 };
   let relevant = 0;
   let nachgewiesen = 0;
   for (const t of termine) {

@@ -19,28 +19,70 @@ Bewusst **nicht** enthalten: Beschaffungsstrecke, Auftraggeber-Lesezugang, ERP-/
 
 ---
 
-## Quickstart (Docker Desktop + Windows)
+## Quickstart auf einem neuen Rechner
 
-1: Im Projektordner die .env-Datei aus dem Beispiel erstellen
+Gebraucht werden nur **Git** und **Docker Desktop** (Windows, macOS) bzw. Docker mit Compose (Linux). Node.js ist nur für
+die Entwicklung ohne Docker nötig.
+
+**1. Code holen.** Der aktuelle Stand liegt auf dem Branch `v2`:
 ```bash
-copy .env.example .env      # macOS/Linux: cp .env.example .env
+git clone https://github.com/ItsMaxxx/Integration_Prototyp.git
+cd Integration_Prototyp
+git checkout v2
 ```
 
-2: Danach muss der Seed in der .env mit einem richtigen ersetzt werden, dafür im Terminal diesen befehl eingeben um einen zufälligen zu erstellen
+**2. `.env` anlegen** aus dem Beispiel:
 ```bash
-[guid]::NewGuid().ToString() + [guid]::NewGuid().ToString()
+copy .env.example .env      # PowerShell: Copy-Item .env.example .env   ·   macOS/Linux: cp .env.example .env
 ```
+In der `.env` den Wert von `SESSION_SECRET` durch einen zufälligen ersetzen. Einen erzeugen:
+```powershell
+[guid]::NewGuid().ToString() + [guid]::NewGuid().ToString()     # PowerShell
+```
+```bash
+openssl rand -hex 32                                            # macOS/Linux
+```
+Für eine reine Vorführung auf dem eigenen Rechner läuft PROOFM auch mit dem Platzhalter.
 
-3: Docker Desktop starten. Eigentlich installiert Docker die relevanten Images beim ersten Start des Programms selbst (wenn eine Intenetverbindung existiert), aber zur Sicherheit wären hier vorab die Images, die es braucht.:
-```
-'docker pull node:24-alpine' (Backend (backend/Dockerfile) und Frontend-Build (frontend/Dockerfile, Stage builder))
-'docker pull nginx:alpine' (Liefert das gebaute Frontend aus (frontend/Dockerfile))
-```
-
-4: (Erstmal Docker Desktop starten sodass die relevanten Images laufen) Bauen + Starten des Programms
-```
+**3. Docker Desktop starten, dann bauen und starten:**
+```bash
 docker compose up -d --build
 ```
+Der erste Build lädt `node:24-alpine` und `nginx:alpine` aus dem Internet und dauert ein paar Minuten. Danach legt der
+Start Datenbank, Demo-Konten und Demo-Daten an.
+
+**4. Öffnen:** http://localhost:8080 zeigt den Wegweiser zu den drei Anmeldungen (siehe [Logins](#logins)).
+
+**Alles durchtesten:** [docs/Durchgang.md](docs/Durchgang.md) führt Schritt für Schritt durch alle Funktionen der drei
+Oberflächen und erklärt, warum was wie funktioniert.
+
+**Später aktualisieren:**
+```bash
+git pull
+docker compose up -d --build
+```
+Meldet das Backend danach eine alte Datenbank (`docker logs proofm-backend`), einmal zurücksetzen: `docker compose down -v`.
+
+### Wenn etwas nicht geht
+
+| Problem | Lösung |
+|---|---|
+| Port 8080 ist belegt | In `docker-compose.yml` bei `frontend` `"8080:80"` z. B. in `"8090:80"` ändern, dann alle Adressen mit `:8090` aufrufen. |
+| `objekt.localhost` lädt nicht | Chrome, Edge oder Firefox nutzen; Safari löst `*.localhost` je nach System nicht auf. Sonst in die hosts-Datei eintragen: `127.0.0.1 objekt.localhost bereich.localhost niederlassung.localhost` |
+| Seite sieht veraltet aus | Einmal **Strg + F5** (macOS: Cmd + Shift + R). |
+| Anmeldung schlägt fehl | Jedes Konto gilt nur auf seiner Subdomain. Wurden E-Mail oder Passwort in der `.env` geändert: `docker compose down -v` und neu starten. |
+| Backend startet nicht | `docker logs proofm-backend` zeigt, was fehlt (z. B. eine leere Pflichtvariable in der `.env`). |
+| Nach Neustart abgemeldet | Gewollt: Sitzungen liegen im Arbeitsspeicher. Neu anmelden. |
+
+### Ohne Docker (Entwicklung)
+
+Node.js **24** (das Backend nutzt das eingebaute `node:sqlite`):
+```bash
+npm install
+npm run dev        # Backend auf :3000, Frontend auf :5173
+npm test
+```
+Dann http://objekt.localhost:5173 usw. Die Datenbank liegt in `backend/data/`; zum Zurücksetzen den Ordner löschen.
 
 PROOFM ist als Website gebaut (noch lokal). Mit diesen Testanmeldedaten meldet man sich als unsere Hauptpersona Martin Schneider an. Er ist Objektleiter und betreut genau ein großes Objekt (insgesamt gibt es 17 Objekte in 3 Bereichen, jedes mit eigener Objektleitung). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen als PDF per Mail (das eben noch nicht). Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
 
@@ -55,6 +97,14 @@ Jede Ebene hat eine eigene Subdomain und ein eigenes Konto, das nur dort gilt:
 | Objektleitung | **http://objekt.localhost:8080** | `objektleiter@proofm.de` | `proofm2026` | Martin Schneider | Bürohaus Mainzer Landstraße |
 | Bereichsleitung | **http://bereich.localhost:8080** | `bereichsleiter@proofm.de` | `proofm2026` | Claudia Berger | Bereich Frankfurt (6 Objekte) |
 | Niederlassungsleitung | **http://niederlassung.localhost:8080** | `niederlassungsleiter@proofm.de` | `proofm2026` | Thomas Reuter | Niederlassung Rhein-Main (3 Bereiche, 17 Objekte) |
+
+Was die Ebenen sehen und tun:
+
+| Ebene | Sieht | Tut |
+|---|---|---|
+| Objektleitung | ihr eines Objekt im Detail: Termine, Nachweise, Mängel, Anlagen | Berichte hochladen und zuordnen, LV einlesen, Leistungen vergeben, Mängel bearbeiten |
+| Bereichsleitung | Summen je Objekt, einzeln nur Ausnahmen; Filter nach Objekt | Objekte anlegen und Objektleitungen zuweisen, Angebote freigeben, an Fälle erinnern |
+| Niederlassungsleitung | Summen je Bereich; Filter nach Bereich und Objekt | Ziele und Grenzen setzen, sonst nur lesen |
 
 Externe Firmen brauchen kein Login: Ihre Upload-Seite öffnet sich über den Link unter Nachweise › Upload-Seite für Betriebe.
 Die Werte kommen beim ersten Start aus der `.env` (`DEMO_EMAIL`, `DEMO_EMAIL_BEREICH`, `DEMO_EMAIL_NIEDERLASSUNG`, `DEMO_PASSWORT`).
@@ -75,8 +125,11 @@ Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`
 
 ## Demo-Ablauf (ca. 5 Minuten)
 
-Die Beispieldateien liegen in `BeispielProtokolle/`. Neu erzeugen mit `npm run samples`. Die Protokolldaten passen sich dabei
-dem heutigen Datum an.
+Die Kurzfassung für eine Vorführung. Den vollständigen Durchgang mit allen Funktionen und Erklärungen gibt es in
+[docs/Durchgang.md](docs/Durchgang.md).
+
+Die Beispieldateien liegen in `BeispielProtokolle/`. Mit `npm run samples` (Node 24) entstehen frische Dateien
+mit heutigem Datum in `samples/`; für die Demo reichen die mitgelieferten.
 
 Start als Objektleitung auf http://objekt.localhost:8080.
 
@@ -87,7 +140,7 @@ Start als Objektleitung auf http://objekt.localhost:8080.
    - `protokoll-rlt-mehrdeutig.txt` → passt auf RLT Nord **und** Süd → **Prüffall** mit Begründung je Vorschlag, per Klick bestätigen
    - `protokoll-rlt-equipment.txt` → nennt die Equipment-Nr. der RLT Nord → **automatisch** zugeordnet, ohne Positionsnummer
    - `protokoll-unbekannt.txt` → keine passende Pflicht → Prüffall ohne Vorschlag
-3. **Anlagen › LV einlesen** → `samples/lv-beispiel.xlsx` (oder `.csv`/`.pdf`) einlesen → Vorschau → übernehmen → Anlagen und Termine (die nächsten 24 Monate) werden automatisch erstellt.
+3. **Anlagen › LV einlesen** → `BeispielProtokolle/lv-beispiel.xlsx` (oder `.csv`/`.pdf`) einlesen → Vorschau → übernehmen → Anlagen und Termine (die nächsten 24 Monate) werden automatisch erstellt.
 4. **Anlagen › Leistungen und Vergabe**: intern/extern umstellen, Nachunternehmer zuweisen.
 5. **Mängel**: einen der beiden BMA-Mängel durch die Stufen führen. Mit einer Angebotssumme über 5.000 € wartet er auf die Freigabe der Bereichsleitung.
 6. **bereich.localhost:8080**: Übersicht, **Objekte** im Vergleich (auch anlegen und einer Objektleitung zuweisen), unter **Entscheidungen** das Angebot freigeben oder die Objektleitung erinnern. Termine, Mängel und Berichte zeigen Summen je Objekt. Hochladen und bearbeiten kann nur die Objektleitung. **niederlassung.localhost:8080**: Summen je Bereich (Übersicht, **Bereiche** im Vergleich, Termine, Mängel, Berichte). Oben auf jeder Seite einen Bereich wählen: Dann gelten alle Zahlen für ihn, aufgeteilt nach seinen Objekten, und die Wahl bleibt beim Wechsel des Reiters. Die Niederlassung sieht nur zu und setzt Ziele; freigeben, erinnern und Objekte zuweisen macht die Bereichsleitung.
@@ -112,7 +165,7 @@ Je offenem Termin des Objekts wird ein Score von 0 bis 1 berechnet (`backend/con
 | Durchführungsdatum nahe an der Frist | bis +0,15 |
 
 **Automatisch** zugeordnet wird ab einem Score von **0,8** und mindestens 0,15 Abstand zur nächstbesten Position.
-Alles andere geht in die Prüf-Warteschlange; jeder Vorschlag bringt seine Gründe mit (z. B. „Equipment-Nr. RLT-N-01
+Alles andere wird ein Prüffall; jeder Vorschlag bringt seine Gründe mit (z. B. „Equipment-Nr. RLT-N-01
 steht im Bericht (+0,6)“). Das entspricht der „Konfidenzschwelle als Produktfeature“ aus der Risikoanalyse (Feasibility).
 
 **Nachweisquote** = nachgewiesene Termine ÷ (bis heute fällige + bereits nachgewiesene Termine).
@@ -138,6 +191,7 @@ backend (Express, nur im internen Docker-Netz)
 Integration Prototyp/
 ├── docker-compose.yml   .env.example   package.json (npm workspaces)
 ├── BeispielProtokolle/          Beispiel-LVs und -Protokolle
+├── docs/Durchgang.md            Durchgang durch alle Funktionen mit Erklärungen
 ├── backend/
 │   ├── controller/
 │   │   ├── app.js               Einstieg, Router, Seed beim ersten Start
@@ -149,7 +203,11 @@ Integration Prototyp/
 │   └── test/                    node --test: Fristen, Matcher, LV, Kennzahlen, Mängel, Zugriff, Pflichtangaben, Erinnerungen, Demo-Daten
 └── frontend/
     ├── nginx.conf   Dockerfile
-    └── src/  App.jsx  api.js  components/  pages/
+    └── src/
+        ├── App.jsx  api.js  begriffe.js (Wortwahl der Oberfläche)
+        ├── lib/adresse.js       Adressen, Reiter je Rolle, Umleitung alter Links
+        ├── components/          Rahmen (Reiter, Navigation, Seitenleiste), Leitung (Filter nach Bereich und Objekt), …
+        └── pages/               eine Datei je Reiter; *Leitung.jsx, Cockpit, Bereiche, Objekte, Objektblatt nur für die Leitung
 ```
 
 ### Umgebungsvariablen
@@ -189,6 +247,7 @@ Integration Prototyp/
 
 ## Bekannte Grenzen des Prototyps
 
+- Die Niederlassung sieht nur zu und setzt Ziele. Freigeben, erinnern und Objekte verwalten macht die Bereichsleitung, Arbeit im Objekt nur die Objektleitung.
 - Drei Demo-Konten, je Ebene eines; die übrigen Objektleitungen sind erfunden und können sich nicht anmelden. Die Bereichsleitung kann weitere Objektleitungen anlegen. Konten für die Leitung, Passwort ändern und Konten löschen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
 - Termine reichen 24 Monate ab Planstart; liegt die nächste Frist dahinter (z. B. SV-Prüfung alle 36 Monate), wird sie trotzdem angelegt.
 - Der Upload-Link gilt je Objekt, nicht je Firma.

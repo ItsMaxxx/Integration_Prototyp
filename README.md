@@ -24,11 +24,10 @@ Bewusst **nicht** enthalten: Beschaffungsstrecke, Auftraggeber-Lesezugang, ERP-/
 Gebraucht werden nur **Git** und **Docker Desktop** (Windows, macOS) bzw. Docker mit Compose (Linux). Node.js ist nur für
 die Entwicklung ohne Docker nötig.
 
-**1. Code holen.** Der aktuelle Stand liegt auf dem Branch `v2`:
+**1. Code holen** (der aktuelle Stand liegt auf `main`):
 ```bash
 git clone https://github.com/ItsMaxxx/Integration_Prototyp.git
 cd Integration_Prototyp
-git checkout v2
 ```
 
 **2. `.env` anlegen** aus dem Beispiel:
@@ -57,12 +56,13 @@ Start Datenbank, Demo-Konten und Demo-Daten an.
 Oberflächen und erklärt, warum was wie funktioniert. Projektstand, Entscheidungen, offene Punkte und Unterlagen (Bericht,
 Testprotokolle, Leitfaden Test 3): [docs/Projektstand.md](docs/Projektstand.md).
 
-**Später aktualisieren:**
+**Später aktualisieren** (wer schon eine ältere Version laufen hatte):
 ```bash
 git pull
+docker compose down -v
 docker compose up -d --build
 ```
-Meldet das Backend danach eine alte Datenbank (`docker logs proofm-backend`), einmal zurücksetzen: `docker compose down -v`.
+`down -v` löscht die alte Datenbank, damit die aktuellen Demo-Daten angelegt werden (eigene Uploads gehen dabei verloren).
 
 ### Wenn etwas nicht geht
 
@@ -114,8 +114,8 @@ Wer sie dort ändert, muss die Datenbank danach zurücksetzen.
 `*.localhost` funktioniert in Chrome, Edge und Firefox ohne weitere Einrichtung. `http://localhost:8080` zeigt nur den Wegweiser zu
 den drei Anmeldungen. Auf einem Server braucht es DNS-Einträge für die drei Subdomains, eine reine IP-Adresse reicht nicht.
 
-Beim ersten Start werden automatisch 17 erfundene Demo-Objekte in den Bereichen Frankfurt, Wiesbaden und Darmstadt mit
-Historie, Mängeln und zwei Prüffällen (Fechenheim, Niederrad) angelegt. Als Objektleitung sieht Martin Schneider nur das Bürohaus Mainzer Landstraße. Einige Termine sind bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
+Beim ersten Start werden automatisch 64 erfundene Demo-Objekte in 10 Bereichen der Niederlassung Rhein-Main angelegt, mit
+Historie, Mängeln, Prüffällen und je einer (erfundenen) Objekt- und Bereichsleitung. Als Objektleitung sieht Martin Schneider nur das Bürohaus Mainzer Landstraße. Einige Termine sind bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
 Alle Daten sind relativ zum Tag des ersten Starts.
 
 Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`

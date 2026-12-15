@@ -5,7 +5,7 @@ import { baueAdresse, mitSicht } from '../lib/adresse'
 import { BEGRIFFE, STAND, standRegel } from '../begriffe'
 import Kennzahl from '../components/Kennzahl'
 import { Bereichsfilter, Kopf, mehrzahl, nachBereich, ohneCent, quoteFarbe, quoteText, trend, useFilter } from '../components/Leitung'
-import Quotenverlauf, { reihenFarbe } from '../components/Quotenverlauf'
+import Quotenverlauf from '../components/Quotenverlauf'
 import { Segmente } from './Uebersicht'
 import './Cockpit.css'
 
@@ -151,7 +151,7 @@ function Verlauf({ kontext, daten }) {
           <section className="karte">
             <h2>Nachweisquote{istNiederlassung ? ' je Bereich' : ''}, letzte {zeitraum} Monate</h2>
             <p className="leise">Anteil fälliger Termine mit Nachweis, jeweils am Monatsende; zuletzt der Stand heute.</p>
-            <Quotenverlauf reihen={verlauf.reihen} ziel={daten.ziele.zielQuote} />
+            <Quotenverlauf reihen={verlauf.reihen} gesamt={verlauf.gesamt} ziel={daten.ziele.zielQuote} />
           </section>
           {!istNiederlassung && (
             <section className="karte">
@@ -177,16 +177,17 @@ function Verlauf({ kontext, daten }) {
   )
 }
 
-// Eine Karte je Bereich; „Bereich ansehen“ filtert die Übersicht auf ihn
+// Eine Karte je Bereich, die schwächste Quote zuerst; „Bereich ansehen“ filtert die Übersicht auf ihn
 export function Bereichskarten({ bereiche, ziele, kontext }) {
+  const reihenfolge = [...bereiche].sort((a, b) => (a.quote ?? 101) - (b.quote ?? 101) || a.name.localeCompare(b.name))
   return (
     <section>
       <h2>Bereiche</h2>
+      <p className="leise">Die schwächste Nachweisquote zuerst.</p>
       <div className="raster raster--3">
-        {bereiche.map((b, i) => (
+        {reihenfolge.map((b) => (
           <div key={b.id} className="karte bereichskarte">
             <div className="bereichskarte__kopf">
-              <span className="bereichskarte__punkt" style={{ background: reihenFarbe(i) }} />
               <div><strong>{b.name}</strong><div className="leise">{mehrzahl(b.stand.gesamt, 'Objekt', 'Objekte')}</div></div>
               <span className={`bereichskarte__quote text-${quoteFarbe(b.quote, ziele) || 'leise'}`}>{quoteText(b.quote)}</span>
             </div>
@@ -293,7 +294,8 @@ function Gewerke({ kontext }) {
         <div className="tabelle-wrapper">
           <table className={`matrix matrix--${metrik}`}>
             <thead>
-              <tr><th>Gewerk</th>{matrix.spalten.map((s) => <th key={s.id} className="zahlspalte">{s.name}</th>)}<th className="zahlspalte">Summe</th></tr>
+              {/* Spalten der Niederlassung ohne „Bereich“ davor: Bei zehn Bereichen passt die Matrix sonst nicht in die Breite */}
+              <tr><th>Gewerk</th>{matrix.spalten.map((s) => <th key={s.id} className="zahlspalte">{s.bereich ? s.name.replace(/^Bereich /, '') : s.name}</th>)}<th className="zahlspalte">Summe</th></tr>
             </thead>
             <tbody>
               {matrix.zeilen.map((z) => (

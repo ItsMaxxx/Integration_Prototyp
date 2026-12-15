@@ -2,20 +2,29 @@ import { useState } from 'react'
 import { monatsname } from '../api'
 import './Quotenverlauf.css'
 
-// Nachweisquote je Monatsende als Linien, eine je Bereich, dazu das Ziel als gestrichelte Linie.
-// Farben gegen den dunklen Hintergrund geprüft (Helligkeit, Rot-Grün-Schwäche, Kontrast); jeder Bereich
-// behält seine Farbe. Ab dem vierten Bereich grau, die Zuordnung trägt dann der Tooltip und die Tabelle.
+// Nachweisquote je Monatsende als Linien, dazu das Ziel als gestrichelte Linie.
+// Farben gegen den dunklen Hintergrund geprüft (Helligkeit, Rot-Grün-Schwäche, Kontrast); jede Reihe
+// behält ihre Farbe. Mit gesamt (Niederlassung) ist nur diese Linie farbig, die Bereiche laufen grau dahinter:
+// Zehn Bereiche sind zu viele für eigene Farben. Welche graue Linie welcher Bereich ist, sagen Tooltip und Tabelle.
 const FARBEN = ['#338ced', '#e76624', '#00a888']
-export const reihenFarbe = (i) => FARBEN[i] || '#8fa3b8'
+const GRAU = '#8fa3b8'
+const reihenFarbe = (i) => FARBEN[i] || GRAU
 
 const MAX = 100
 
-export default function Quotenverlauf({ reihen, ziel }) {
+// Reihen nach ihrer Quote im Monat i, ohne Wert zuletzt
+const schwaechsteZuerst = (reihen, i) => [...reihen].sort((a, b) => (a.punkte[i].quote ?? 101) - (b.punkte[i].quote ?? 101))
+
+export default function Quotenverlauf({ reihen: einzelne, ziel, gesamt = null }) {
   const [hover, setHover] = useState(null)
   const [alsTabelle, setAlsTabelle] = useState(false)
+  // Im Vordergrund: gesamt, sonst alle Reihen; dahinter grau die einzelnen Bereiche
+  const reihen = gesamt ? [gesamt] : einzelne
+  const kontext = gesamt ? einzelne : []
+  const alle = [...reihen, ...kontext]
   const monate = reihen[0]?.punkte.map((p) => p.monat) || []
   const n = monate.length
-  const werte = reihen.flatMap((r) => r.punkte.map((p) => p.quote)).filter((v) => v !== null)
+  const werte = alle.flatMap((r) => r.punkte.map((p) => p.quote)).filter((v) => v !== null)
   if (werte.length === 0) return <div className="leer">In diesem Zeitraum war für diese Auswahl noch nichts fällig.</div>
 
   const min = Math.min(80, Math.max(0, Math.floor((Math.min(...werte) - 3) / 10) * 10))
@@ -61,9 +70,10 @@ export default function Quotenverlauf({ reihen, ziel }) {
     <div className="verlauf">
       <div className="verlauf__kopf">
         <div className="verlauf__legende">
-          {reihen.length > 1 && reihen.map((r, i) => (
+          {(reihen.length > 1 || kontext.length > 0) && reihen.map((r, i) => (
             <span key={r.id}><span className="verlauf__strich" style={{ background: reihenFarbe(i) }} />{r.name}</span>
           ))}
+          {kontext.length > 0 && <span><span className="verlauf__strich verlauf__strich--kontext" style={{ background: GRAU }} />{kontext.length} Bereiche einzeln</span>}
           <span><span className="verlauf__strich verlauf__strich--ziel" />Ziel {ziel} %</span>
         </div>
         <button type="button" className="btn btn--klein" onClick={() => setAlsTabelle(!alsTabelle)}>{alsTabelle ? 'Als Diagramm' : 'Als Tabelle'}</button>
@@ -71,12 +81,12 @@ export default function Quotenverlauf({ reihen, ziel }) {
       {alsTabelle ? (
         <div className="tabelle-wrapper">
           <table>
-            <thead><tr><th>Monat</th>{reihen.map((r) => <th key={r.id} className="zahlspalte">{r.name}</th>)}</tr></thead>
+            <thead><tr><th>Monat</th>{alle.map((r) => <th key={r.id} className="zahlspalte">{r.name}</th>)}</tr></thead>
             <tbody>
               {monate.map((m, i) => (
                 <tr key={m}>
                   <td>{monatsname(m, true)}</td>
-                  {reihen.map((r) => <td key={r.id} className="zahlspalte">{r.punkte[i].quote === null ? '–' : `${r.punkte[i].quote} %`}</td>)}
+                  {alle.map((r) => <td key={r.id} className="zahlspalte">{r.punkte[i].quote === null ? '–' : `${r.punkte[i].quote} %`}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -88,7 +98,9 @@ export default function Quotenverlauf({ reihen, ziel }) {
             className="verlauf__flaeche"
             tabIndex={0}
             role="img"
-            aria-label={`Nachweisquote je Monatsende: ${enden.map((e) => `${e.name} zuletzt ${e.quote} %`).join(', ')}. Pfeiltasten zeigen einzelne Monate.`}
+            aria-label={`Nachweisquote je Monatsende: ${enden.map((e) => `${e.name} zuletzt ${e.quote} %`).join(', ')}${
+              kontext.length ? `; schwächster Bereich zuletzt ${schwaechsteZuerst(kontext, n - 1).map((r) => `${r.name} mit ${r.punkte[n - 1].quote ?? '–'} %`)[0]}` : ''
+            }. Pfeiltasten zeigen einzelne Monate.`}
             onMouseLeave={() => setHover(null)}
             onBlur={() => setHover(null)}
             onKeyDown={bewegen}
@@ -96,6 +108,7 @@ export default function Quotenverlauf({ reihen, ziel }) {
             {ticks.map((v) => <div key={v} className="verlauf__gitter" style={{ top: `${y(v)}%` }}><span>{v} %</span></div>)}
             {ziel >= min && <div className="verlauf__ziel" style={{ top: `${y(ziel)}%` }} />}
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              {kontext.map((r) => <path key={r.id} className="verlauf__kontext" d={pfad(r.punkte)} stroke={GRAU} vectorEffect="non-scaling-stroke" />)}
               {reihen.map((r, i) => <path key={r.id} d={pfad(r.punkte)} stroke={reihenFarbe(i)} vectorEffect="non-scaling-stroke" />)}
             </svg>
             {hover !== null && <div className="verlauf__kreuz" style={{ left: `${x(hover)}%` }} />}
@@ -115,7 +128,15 @@ export default function Quotenverlauf({ reihen, ziel }) {
               />
             ))}
             {hover !== null && (
-              <div className="verlauf__tooltip" style={{ left: `${x(hover)}%`, transform: `translate(${hover < 2 ? '0' : hover > n - 3 ? '-100%' : '-50%'}, -100%)` }}>
+              <div
+                className="verlauf__tooltip"
+                style={
+                  kontext.length
+                    ? // lange Liste: neben dem Fadenkreuz, zur Mitte hin, damit sie Überschrift und Filter nicht verdeckt
+                      { left: `${x(hover)}%`, top: 0, transform: hover < n / 2 ? 'translateX(14px)' : 'translateX(calc(-100% - 14px))' }
+                    : { left: `${x(hover)}%`, transform: `translate(${hover < 2 ? '0' : hover > n - 3 ? '-100%' : '-50%'}, -100%)` }
+                }
+              >
                 <strong>{monatsname(monate[hover], true)}</strong>
                 {reihen.map((r, i) => (
                   <div key={r.id}>
@@ -123,6 +144,16 @@ export default function Quotenverlauf({ reihen, ziel }) {
                     {r.name} <b>{r.punkte[hover].quote === null ? 'nichts fällig' : `${r.punkte[hover].quote} %`}</b>
                   </div>
                 ))}
+                {kontext.length > 0 && (
+                  <div className="verlauf__tooltip-bereiche">
+                    <span className="leise">Bereiche, schwächste zuerst</span>
+                    {schwaechsteZuerst(kontext, hover).map((r) => (
+                      <div key={r.id} className="verlauf__tooltip-zeile">
+                        <span>{r.name}</span> <b>{r.punkte[hover].quote === null ? '–' : `${r.punkte[hover].quote} %`}</b>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>

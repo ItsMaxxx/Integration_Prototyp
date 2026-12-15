@@ -11,6 +11,7 @@ export const NACHUNTERNEHMER = [
 ];
 
 // Organisationsebenen: Unternehmen › Niederlassung › Bereich; die Objekte hängen an den Bereichen.
+// Größen wie in den Interviews: etwa 10 Bereiche je Niederlassung, 6 bis 7 Objekte je Bereich.
 // anlauf: In der ersten Zeit (älter als 5 Monate) kamen Nachweise so viel häufiger zu spät als laut ZUVERLAESSIGKEIT.
 export const EINHEITEN = {
   unternehmen: { name: "PROOFM Demo GmbH", slug: "proofm-demo", zielQuote: 95, freigabeGrenzeEur: 5000 },
@@ -19,6 +20,13 @@ export const EINHEITEN = {
     { name: "Bereich Frankfurt", slug: "frankfurt", anlauf: 1.5 },
     { name: "Bereich Wiesbaden", slug: "wiesbaden" },
     { name: "Bereich Darmstadt", slug: "darmstadt", anlauf: 3 },
+    { name: "Bereich Mainz", slug: "mainz", anlauf: 1.2 },
+    { name: "Bereich Offenbach", slug: "offenbach", anlauf: 2.5 },
+    { name: "Bereich Hanau", slug: "hanau" },
+    { name: "Bereich Bad Homburg", slug: "bad-homburg", anlauf: 0.6 },
+    { name: "Bereich Rüsselsheim", slug: "ruesselsheim", anlauf: 1.8 },
+    { name: "Bereich Aschaffenburg", slug: "aschaffenburg", anlauf: 1.3 },
+    { name: "Bereich Friedberg", slug: "friedberg", anlauf: 1.5 },
   ],
 };
 
@@ -67,8 +75,14 @@ export const ANLAGEN_STAMMDATEN = {
 export const OFFEN_LASSEN = ["1.1", "2.1", "3.1", "3.2", "5.1"];
 
 // ---------------------------------------------------------------------------
-// Portfolio für die Cockpits: 3 Bereiche, 17 Objekte (Vorlage: Klickprototyp v2). Alles frei erfunden.
+// Portfolio für die Cockpits: 10 Bereiche, 64 Objekte. Alles frei erfunden.
 // ---------------------------------------------------------------------------
+
+// E-Mail einer erfundenen Person: vorname.nachname@demo.example
+const person = (name) => ({
+  name,
+  email: `${name.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(" ", ".")}@demo.example`,
+});
 
 // Eine Objektleitung hat genau ein Objekt. Diese hier können sich nicht anmelden und bekommen keine E-Mails.
 // Das Objekt ohne Objektleitung (Bürohaus Mainzer Landstraße) gehört der Demo-Objektleitung aus der .env.
@@ -89,6 +103,61 @@ export const OBJEKTLEITUNGEN = {
   roth: { name: "Sabine Roth", email: "sabine.roth@demo.example" },
   winkler: { name: "Markus Winkler", email: "markus.winkler@demo.example" },
   albrecht: { name: "Lena Albrecht", email: "lena.albrecht@demo.example" },
+  // Wiesbaden (Zugänge)
+  hoffmann: person("Lukas Hoffmann"),
+  richter: person("Julia Richter"),
+  // Mainz
+  schmitt: person("Carina Schmitt"),
+  weber: person("Florian Weber"),
+  kaya: person("Aylin Kaya"),
+  schulz: person("Benedikt Schulz"),
+  zimmermann: person("Laura Zimmermann"),
+  krueger: person("Hannah Krüger"),
+  hartwig: person("Oliver Hartwig"),
+  // Offenbach
+  arslan: person("Mehmet Arslan"),
+  lang: person("Sophie Lang"),
+  schaefer: person("Kevin Schäfer"),
+  jung: person("Natalie Jung"),
+  hahn: person("Patrick Hahn"),
+  popescu: person("Elena Popescu"),
+  // Hanau
+  bauer: person("Christian Bauer"),
+  franke: person("Vanessa Franke"),
+  moeller: person("Simon Möller"),
+  kuehn: person("Teresa Kühn"),
+  schreiber: person("Dominik Schreiber"),
+  lehmann: person("Marie Lehmann"),
+  // Bad Homburg
+  kowalski: person("Andreas Kowalski"),
+  busch: person("Lisa Busch"),
+  engel: person("Tim Engel"),
+  peters: person("Johanna Peters"),
+  horn: person("Felix Horn"),
+  sauer: person("Nadine Sauer"),
+  brandt: person("Max Brandt"),
+  // Rüsselsheim
+  krause: person("Isabel Krause"),
+  oezdemir: person("Yusuf Özdemir"),
+  hein: person("Clara Hein"),
+  seidel: person("Jonas Seidel"),
+  graf: person("Melanie Graf"),
+  ludwig: person("Sebastian Ludwig"),
+  // Aschaffenburg
+  markovic: person("Ana Marković"),
+  kaiser: person("Philipp Kaiser"),
+  haas: person("Kerstin Haas"),
+  pohl: person("Moritz Pohl"),
+  schuetz: person("Eva Schütz"),
+  kern: person("Rainer Kern"),
+  // Friedberg
+  vogt: person("Lea Vogt"),
+  ernst: person("Jan Ernst"),
+  beck: person("Martina Beck"),
+  frey: person("Robert Frey"),
+  otto: person("Svenja Otto"),
+  lindner: person("Erik Lindner"),
+  wagner: person("Paula Wagner"),
 };
 
 // Anteil verspäteter Nachweise und Anteil der Berichte mit fehlender Pflichtangabe je Firma (Index in NACHUNTERNEHMER).
@@ -282,5 +351,299 @@ export const OBJEKTE = [
     bereich: "darmstadt", name: "Sporthalle Arheilgen", slug: "arheilgen",
     adresse: "Am Sportfeld 1, 64291 Darmstadt", auftraggeber: "Sportstätten Arheilgen e. V.", objektleitung: "albrecht", monateZurueck: 9,
     positionen: leistungen("rwa", "notlicht", ["rlt", { anlage: "RLT-Anlage Halle" }], "trinkwasser"),
+  },
+
+  // Ab hier die übrigen Bereiche. Neue Objekte immer hinten anfügen: Der Seed zieht eine feste Zufallsfolge
+  // der Reihe nach, so bleiben die Daten der Objekte davor (und damit Frankfurt und die Produkttests) gleich.
+
+  // Bereich Wiesbaden (Zugänge): beide im Plan
+  {
+    bereich: "wiesbaden", name: "Hotel Nerotal", slug: "nerotal",
+    adresse: "Nerotal 18, 65193 Wiesbaden", auftraggeber: "Nerotal Hotel GmbH", objektleitung: "hoffmann", monateZurueck: 12,
+    positionen: leistungen("aufzug", "bma", "loescher", "notlicht", ["rlt", { anlage: "RLT-Anlage Küche" }], "heizung", "trinkwasser"),
+  },
+  {
+    bereich: "wiesbaden", name: "Verwaltungszentrum Dotzheim", slug: "dotzheim",
+    adresse: "Dotzheimer Straße 140, 65197 Wiesbaden", auftraggeber: "Dotzheim Immobilien KG", objektleitung: "richter", monateZurueck: 11,
+    positionen: leistungen("aufzug", ["aufzugHp", { letzteVorMonaten: 6 }], "bma", "tueren", "dguv", "heizung", "blitz"),
+  },
+
+  // Bereich Mainz: läuft, ein Objekt zum Beobachten (Vergabe offen)
+  {
+    bereich: "mainz", name: "Verwaltungsgebäude Neustadt", slug: "neustadt",
+    adresse: "Kaiserstraße 26, 55116 Mainz", auftraggeber: "Rheinhessen Verwaltungs GmbH", objektleitung: "schmitt", monateZurueck: 12,
+    positionen: leistungen("aufzug", "aufzugHp", "bma", "rwa", ["notlicht", { offen: true, fristVorMonaten: 1 }], "dguv", "heizung", "blitz"),
+  },
+  {
+    bereich: "mainz", name: "Bürohaus Zollhafen", slug: "zollhafen",
+    adresse: "Hafenallee 4, 55118 Mainz", auftraggeber: "Zollhafen Office KG", objektleitung: "weber", monateZurueck: 12,
+    positionen: leistungen("aufzug", "bma", "tueren", ["rlt", { anlage: "RLT-Anlage Büro" }], "kaelte", "trinkwasser", ["tor", { anlage: "Rolltor Tiefgarage" }]),
+    maengel: [{ posNr: "1.1", beschreibung: "Schachtbeleuchtung defekt, Leuchten tauschen", kategorie: "geringer Mangel", stufe: "nachpruefung", seitTagen: 70, fristInTagen: -20, angebotEur: 380 }],
+  },
+  {
+    bereich: "mainz", name: "Studierendenwohnheim Bretzenheim", slug: "bretzenheim",
+    adresse: "Am Wiesenhang 12, 55128 Mainz", auftraggeber: "Studentisches Wohnen Mainz e. V.", objektleitung: "kaya", monateZurueck: 10,
+    positionen: leistungen(
+      "aufzug", ["rwa", { fristVorMonaten: -2, ...NICHT_VERGEBEN }], "loescher", "notlicht", ["heizung", { offen: true, fristVorMonaten: 1 }], "trinkwasser",
+      "hebeanlage",
+    ),
+  },
+  {
+    bereich: "mainz", name: "Ärztezentrum Hechtsheim", slug: "hechtsheim",
+    adresse: "Rheinhessenstraße 8, 55129 Mainz", auftraggeber: "MVZ Hechtsheim GmbH", objektleitung: "schulz", monateZurueck: 12,
+    positionen: leistungen("aufzug", "bma", "notlicht", "nea", "usv", ["rlt", { anlage: "RLT-Anlage Praxen" }], "trinkwasser"),
+  },
+  {
+    bereich: "mainz", name: "Logistikhalle Mombach", slug: "mombach",
+    adresse: "Industriestraße 70, 55120 Mainz", auftraggeber: "Rheinlog Mombach GmbH", objektleitung: "zimmermann", monateZurueck: 12,
+    positionen: leistungen("sprinkler", "sprinklerSv", "bma", "loescher", ["tor", { anlage: "Sektionaltore Verladung (10 Stück)" }], "heizung"),
+    maengel: [{ posNr: "1.1", beschreibung: "Sprinklerköpfe im Hochregal teilweise verschmutzt", kategorie: "geringer Mangel", stufe: "gemeldet", seitTagen: 3, fristInTagen: 60 }],
+  },
+  {
+    bereich: "mainz", name: "Schulzentrum Oberstadt", slug: "oberstadt",
+    adresse: "Lindenallee 21, 55131 Mainz", auftraggeber: "Schulträger Mainz", objektleitung: "krueger", monateZurueck: 11,
+    positionen: leistungen("bma", "rwa", "tueren", "notlicht", "blitz", "heizung", "trinkwasser"),
+  },
+  {
+    bereich: "mainz", name: "Parkhaus Rheinufer", slug: "parkhaus-rheinufer",
+    adresse: "Uferweg 5, 55116 Mainz", auftraggeber: "Rheinufer Parken GmbH", objektleitung: "hartwig", monateZurueck: 9,
+    positionen: leistungen(["aufzug", { anlage: "Personenaufzug Treppenhaus" }], "rwa", "notlicht", "nea", ["tor", { anlage: "Rolltor Einfahrt" }]),
+  },
+
+  // Bereich Offenbach: das Sorgenkind, zwei Objekte zum Eingreifen, zwei zum Beobachten
+  {
+    bereich: "offenbach", name: "Bürohaus Kaiserlei", slug: "kaiserlei",
+    adresse: "Strahlenbergerstraße 30, 63067 Offenbach am Main", auftraggeber: "Kaiserlei Office GmbH", objektleitung: "arslan", monateZurueck: 12,
+    positionen: leistungen(
+      "aufzug", ["aufzugHp", { offen: true, fristVorMonaten: 2 }], ["bma", { offen: true, fristVorMonaten: 1 }], "rwa", "notlicht",
+      ["rlt", { anlage: "RLT-Anlage Büro", offen: true, fristVorMonaten: 2 }], "kaelte", "trinkwasser",
+    ),
+    maengel: [{ posNr: "1.1", beschreibung: "Aufzugssteuerung modernisieren, Ersatzteile nicht mehr lieferbar", kategorie: "erheblicher Mangel", stufe: "freigabe", seitTagen: 12, fristInTagen: 120, angebotEur: 18500 }],
+  },
+  {
+    bereich: "offenbach", name: "Wohn- und Geschäftshaus Hafeninsel", slug: "hafeninsel",
+    adresse: "Hafeninsel 9, 63067 Offenbach am Main", auftraggeber: "Hafeninsel Wohnbau eG", objektleitung: "lang", monateZurueck: 11,
+    positionen: leistungen(
+      "aufzug", ["bma", { offen: true, fristVorMonaten: 1 }], ["rwa", { offen: true, fristVorMonaten: 3 }], "heizung", "trinkwasser",
+      ["hebeanlage", { offen: true, fristVorMonaten: 2 }],
+    ),
+    maengel: [{ posNr: "2.1", beschreibung: "Zwei Rauchmelder im Treppenhaus B ohne Funktion", kategorie: "erheblicher Mangel", stufe: "gemeldet", seitTagen: 6, fristInTagen: 30 }],
+  },
+  {
+    bereich: "offenbach", name: "Produktionsgebäude Bieber", slug: "bieber",
+    adresse: "Gewerbering 14, 63073 Offenbach am Main", auftraggeber: "Bieber Druck GmbH", objektleitung: "schaefer", monateZurueck: 12,
+    positionen: leistungen(["sprinkler", { offen: true, fristVorMonaten: 2 }], "loescher", ["dguv", { offen: true, fristVorMonaten: 3 }], ["tor", { anlage: "Rolltore Lager (4 Stück)" }], ["heizung", { offen: true, fristVorMonaten: 1 }], "usv"),
+    maengel: [{ posNr: "1.1", beschreibung: "Sprinklerpumpe verliert Druck, Rückschlagventil tauschen", kategorie: "erheblicher Mangel", stufe: "angebot", seitTagen: 30, fristInTagen: -5 }],
+  },
+  {
+    bereich: "offenbach", name: "Seniorenzentrum Rosenhöhe", slug: "rosenhoehe",
+    adresse: "Am Rosenhang 5, 63071 Offenbach am Main", auftraggeber: "Pflegewerk Rosenhöhe gGmbH", objektleitung: "jung", monateZurueck: 12,
+    positionen: leistungen("aufzug", "bma", "rwa", "notlicht", "nea", "trinkwasser", "hebeanlage"),
+    prueffall: {
+      tage: 12, nu: 1, dateiname: "Wartungsbericht_Brandschutz_Rosenhoehe.txt",
+      text: ["Wartungsbericht Brandschutztechnik", "Objekt: Seniorenzentrum Rosenhöhe", "Wartung und Funktionsprüfung", "Prüfdatum: {datum}", "Prüfer: Herr Yilmaz", "Ergebnis: ohne Befund.", "Unterschrift: Herr Yilmaz"],
+    },
+  },
+  {
+    bereich: "offenbach", name: "Gesamtschule Buchhügel", slug: "buchhuegel",
+    adresse: "Am Buchhügel 40, 63075 Offenbach am Main", auftraggeber: "Schulträger Offenbach", objektleitung: "hahn", monateZurueck: 12,
+    positionen: leistungen("bma", "rwa", "tueren", "notlicht", "blitz", "heizung"),
+  },
+  {
+    bereich: "offenbach", name: "Hotel am Mainufer", slug: "hotel-mainufer",
+    adresse: "Mainstraße 101, 63065 Offenbach am Main", auftraggeber: "Mainufer Hotel GmbH", objektleitung: "popescu", monateZurueck: 10,
+    positionen: leistungen("aufzug", "bma", "loescher", "notlicht", ["rlt", { anlage: "RLT-Anlage Küche", offen: true, fristVorMonaten: 1 }], "heizung", "trinkwasser"),
+  },
+
+  // Bereich Hanau: läuft, ein frischer Prüffall
+  {
+    bereich: "hanau", name: "Technikum Großauheim", slug: "grossauheim",
+    adresse: "Auheimer Weg 3, 63457 Hanau", auftraggeber: "Technikum Hanau GmbH", objektleitung: "bauer", monateZurueck: 12,
+    positionen: leistungen("aufzug", "bma", "sprinkler", "sprinklerSv", "dguv", "usv", "nea", ["rlt", { anlage: "RLT-Anlage Labor" }]),
+  },
+  {
+    bereich: "hanau", name: "Einkaufspassage am Markt", slug: "passage-am-markt",
+    adresse: "Am Markt 14, 63450 Hanau", auftraggeber: "Passage am Markt KG", objektleitung: "franke", monateZurueck: 12,
+    positionen: leistungen("rolltreppe", ["aufzug", { anlage: "Panoramaaufzug" }], "bma", "rwa", "sprinkler", ["rlt", { anlage: "RLT-Anlage Passage" }], "kaelte"),
+    maengel: [{ posNr: "1.1", beschreibung: "Kammplatten der Fahrtreppe 1 beschädigt, tauschen", kategorie: "geringer Mangel", stufe: "beauftragt", seitTagen: 20, fristInTagen: 15, angebotEur: 2100 }],
+  },
+  {
+    bereich: "hanau", name: "Wohnanlage Lamboy", slug: "lamboy",
+    adresse: "Am Lamboywald 7, 63452 Hanau", auftraggeber: "Wohnbau Main-Kinzig eG", objektleitung: "moeller", monateZurueck: 11,
+    positionen: leistungen("aufzug", "rwa", "heizung", "trinkwasser", "hebeanlage", ["tor", { anlage: "Garagentor Tiefgarage" }]),
+  },
+  {
+    bereich: "hanau", name: "Verwaltungsgebäude Steinheim", slug: "steinheim",
+    adresse: "Ludwigstraße 50, 63456 Hanau", auftraggeber: "Steinheimer Verwaltungs GmbH", objektleitung: "kuehn", monateZurueck: 12,
+    positionen: leistungen("aufzug", "aufzugHp", ["bma", { offen: true, fristVorMonaten: 1 }], "tueren", "notlicht", "dguv", ["heizung", { offen: true, fristVorMonaten: 1 }]),
+    prueffall: {
+      tage: 3, nu: 0, dateiname: "Bericht_Aufzug_Steinheim.txt",
+      text: ["Bericht Aufzugsanlage", "Objekt: Verwaltungsgebäude Steinheim", "Sichtprüfung und Funktionskontrolle der Aufzugsanlage", "Prüfdatum: {datum}", "Prüfer: Frau Becker", "Ergebnis: Anlage betriebsbereit.", "Unterschrift: Frau Becker"],
+    },
+  },
+  {
+    bereich: "hanau", name: "Logistikzentrum Erlensee", slug: "erlensee",
+    adresse: "Am Fliegerhorst 9, 63526 Erlensee", auftraggeber: "Main-Kinzig Logistik GmbH", objektleitung: "schreiber", monateZurueck: 12,
+    positionen: leistungen("sprinkler", "sprinklerSv", "bma", "loescher", ["tor", { anlage: "Sektionaltore Verladung (18 Stück)" }], "hebeanlage", "heizung"),
+  },
+  {
+    bereich: "hanau", name: "Ärztehaus Kesselstadt", slug: "kesselstadt",
+    adresse: "Kesselstädter Straße 22, 63454 Hanau", auftraggeber: "Gesundheitszentrum Kesselstadt GbR", objektleitung: "lehmann", monateZurueck: 10,
+    positionen: leistungen("aufzug", "loescher", "dguv", ["rlt", { anlage: "RLT-Anlage Praxen" }], "trinkwasser", "notlicht"),
+  },
+
+  // Bereich Bad Homburg: der Musterbereich, alles im Plan
+  {
+    bereich: "bad-homburg", name: "Hotel am Kurpark", slug: "hotel-am-kurpark",
+    adresse: "Am Kurpark 4, 61348 Bad Homburg v. d. Höhe", auftraggeber: "Kurpark Hotelbetriebs GmbH", objektleitung: "kowalski", monateZurueck: 12,
+    positionen: leistungen("aufzug", "bma", "loescher", "notlicht", ["rlt", { anlage: "RLT-Anlage Wellness" }], "heizung", "trinkwasser"),
+  },
+  {
+    bereich: "bad-homburg", name: "Bürohaus Seedamm", slug: "seedamm",
+    adresse: "Seedammweg 44, 61352 Bad Homburg v. d. Höhe", auftraggeber: "Taunus Office Invest KG", objektleitung: "busch", monateZurueck: 12,
+    positionen: leistungen("aufzug", "aufzugHp", "bma", "rwa", "notlicht", "dguv", ["rlt", { anlage: "RLT-Anlage Büro" }], "kaelte", "heizung"),
+    maengel: [{ posNr: "1.1", beschreibung: "Türlichtgitter Aufzug 2 löst verzögert aus", kategorie: "geringer Mangel", stufe: "behoben", seitTagen: 25, fristInTagen: 10, angebotEur: 650 }],
+  },
+  {
+    bereich: "bad-homburg", name: "Laborgebäude Ober-Eschbach", slug: "ober-eschbach",
+    adresse: "Im Gewerbegebiet 6, 61352 Bad Homburg v. d. Höhe", auftraggeber: "Taunus Biotech GmbH", objektleitung: "engel", monateZurueck: 12,
+    positionen: leistungen("bma", "usv", "nea", ["rlt", { anlage: "RLT-Anlage Labor" }], "kaelte", "dguv", "trinkwasser"),
+  },
+  {
+    bereich: "bad-homburg", name: "Rehaklinik Dornholzhausen", slug: "dornholzhausen",
+    adresse: "Tannenwaldweg 12, 61350 Bad Homburg v. d. Höhe", auftraggeber: "Reha Taunus gGmbH", objektleitung: "peters", monateZurueck: 12,
+    positionen: leistungen("aufzug", "aufzugHp", "bma", "rwa", "notlicht", ["nea", { offen: true, fristVorMonaten: 1 }], "trinkwasser", "hebeanlage"),
+  },
+  {
+    bereich: "bad-homburg", name: "Schulzentrum Kirdorf", slug: "kirdorf",
+    adresse: "Am Kirdorfer Feld 20, 61350 Bad Homburg v. d. Höhe", auftraggeber: "Schulträger Hochtaunus", objektleitung: "horn", monateZurueck: 11,
+    positionen: leistungen("bma", "tueren", "notlicht", "blitz", "heizung", "trinkwasser"),
+  },
+  {
+    bereich: "bad-homburg", name: "Wohnpark Gonzenheim", slug: "gonzenheim",
+    adresse: "Am Gonzenheimer Feld 8, 61352 Bad Homburg v. d. Höhe", auftraggeber: "Wohnpark Taunusblick eG", objektleitung: "sauer", monateZurueck: 10,
+    positionen: leistungen("aufzug", "rwa", "heizung", "trinkwasser", ["tor", { anlage: "Garagentor Tiefgarage" }]),
+  },
+  {
+    bereich: "bad-homburg", name: "Rechenzentrum Friedrichsdorf", slug: "rechenzentrum-friedrichsdorf",
+    adresse: "Industriestraße 15, 61381 Friedrichsdorf", auftraggeber: "Taunus Data GmbH", objektleitung: "brandt", monateZurueck: 12,
+    positionen: leistungen("bma", "usv", "nea", "blitz", "kaelte", ["rlt", { anlage: "RLT-Anlage Serverräume" }]),
+  },
+
+  // Bereich Rüsselsheim: ein Objekt zum Eingreifen (Quote), eines zum Beobachten (Vergabe offen)
+  {
+    bereich: "ruesselsheim", name: "Entwicklungszentrum Hasengrund", slug: "hasengrund",
+    adresse: "Hasengrundweg 3, 65428 Rüsselsheim am Main", auftraggeber: "Mainspitze Engineering GmbH", objektleitung: "krause", monateZurueck: 12,
+    positionen: leistungen(
+      "aufzug", ["bma", { offen: true, fristVorMonaten: 1 }], ["rwa", { offen: true, fristVorMonaten: 2 }], "notlicht", ["usv", { offen: true, fristVorMonaten: 1 }],
+      ["rlt", { anlage: "RLT-Anlage Werkstatt", offen: true, fristVorMonaten: 1 }], "kaelte",
+    ),
+    maengel: [{ posNr: "3.1", beschreibung: "Sicherheitsleuchten im UG ohne Funktion, Akkus defekt", kategorie: "erheblicher Mangel", stufe: "angebot", seitTagen: 15, fristInTagen: 10 }],
+  },
+  {
+    bereich: "ruesselsheim", name: "Bürohaus Bahnhofsplatz", slug: "bahnhofsplatz",
+    adresse: "Bahnhofsplatz 6, 65428 Rüsselsheim am Main", auftraggeber: "Rüsselsheim Office KG", objektleitung: "oezdemir", monateZurueck: 12,
+    positionen: leistungen("aufzug", "aufzugHp", "bma", "notlicht", "dguv", "heizung"),
+  },
+  {
+    bereich: "ruesselsheim", name: "Veranstaltungshalle Mainufer", slug: "veranstaltungshalle",
+    adresse: "Am Treidelpfad 2, 65428 Rüsselsheim am Main", auftraggeber: "Mainufer Events GmbH", objektleitung: "hein", monateZurueck: 11,
+    positionen: leistungen(
+      ["bma", { offen: true, fristVorMonaten: 1 }], ["rwa", { fristVorMonaten: -3, ...NICHT_VERGEBEN }], "sprinkler", "tueren", "notlicht",
+      ["rlt", { anlage: "RLT-Anlage Halle", offen: true, fristVorMonaten: 2 }], "nea",
+    ),
+  },
+  {
+    bereich: "ruesselsheim", name: "Wohnanlage Berliner Ring", slug: "berliner-ring",
+    adresse: "Berliner Ring 40, 65428 Rüsselsheim am Main", auftraggeber: "Wohnbau Mainspitze eG", objektleitung: "seidel", monateZurueck: 10,
+    positionen: leistungen("aufzug", "rwa", "heizung", "trinkwasser", "hebeanlage"),
+  },
+  {
+    bereich: "ruesselsheim", name: "Logistikzentrum Raunheim", slug: "raunheim",
+    adresse: "Kelsterbacher Straße 30, 65479 Raunheim", auftraggeber: "Main Cargo Raunheim GmbH", objektleitung: "graf", monateZurueck: 12,
+    positionen: leistungen("sprinkler", "sprinklerSv", "bma", "loescher", ["tor", { anlage: "Sektionaltore Verladung (22 Stück)" }], ["heizung", { offen: true, fristVorMonaten: 1 }], "usv"),
+  },
+  {
+    bereich: "ruesselsheim", name: "Grundschule Königstädten", slug: "koenigstaedten",
+    adresse: "Schulstraße 3, 65428 Rüsselsheim am Main", auftraggeber: "Schulträger Groß-Gerau", objektleitung: "ludwig", monateZurueck: 12,
+    positionen: leistungen("bma", "rwa", "notlicht", "blitz", "heizung", "trinkwasser"),
+  },
+
+  // Bereich Aschaffenburg: holt auf, zwei Objekte zum Beobachten
+  {
+    bereich: "aschaffenburg", name: "Bürohaus Frohsinnstraße", slug: "frohsinnstrasse",
+    adresse: "Frohsinnstraße 20, 63739 Aschaffenburg", auftraggeber: "Untermain Office GmbH", objektleitung: "markovic", monateZurueck: 12,
+    positionen: leistungen("aufzug", "aufzugHp", "bma", "rwa", "notlicht", "dguv", ["rlt", { anlage: "RLT-Anlage Büro" }], "heizung"),
+  },
+  {
+    bereich: "aschaffenburg", name: "Fachmarktzentrum Nilkheim", slug: "nilkheim",
+    adresse: "Nilkheimer Weg 4, 63741 Aschaffenburg", auftraggeber: "Fachmarkt Nilkheim KG", objektleitung: "kaiser", monateZurueck: 12,
+    positionen: leistungen(["bma", { offen: true, fristVorMonaten: 1 }], ["rwa", { offen: true, fristVorMonaten: 2 }], "sprinkler", "loescher", ["rlt", { anlage: "RLT-Anlage Verkaufsfläche" }], "kaelte"),
+    maengel: [{ posNr: "2.2", beschreibung: "Kältemittelverlust am Verflüssiger, Leck orten und abdichten", kategorie: "erheblicher Mangel", stufe: "beauftragt", seitTagen: 28, fristInTagen: 12, angebotEur: 3400 }],
+  },
+  {
+    bereich: "aschaffenburg", name: "Ärztezentrum Damm", slug: "damm",
+    adresse: "Müllerstraße 9, 63741 Aschaffenburg", auftraggeber: "Ärztezentrum Damm GbR", objektleitung: "haas", monateZurueck: 11,
+    positionen: leistungen("aufzug", "loescher", "dguv", "notlicht", ["rlt", { anlage: "RLT-Anlage Praxen" }], "trinkwasser"),
+  },
+  {
+    bereich: "aschaffenburg", name: "Logistikhalle Stockstadt", slug: "stockstadt",
+    adresse: "Hafenstraße 18, 63811 Stockstadt am Main", auftraggeber: "Untermain Logistik GmbH", objektleitung: "pohl", monateZurueck: 12,
+    positionen: leistungen(
+      "sprinkler", "sprinklerSv", ["bma", { offen: true, fristVorMonaten: 1 }], "loescher", ["tor", { anlage: "Sektionaltore Verladung (12 Stück)" }],
+      ["heizung", { offen: true, fristVorMonaten: 1 }],
+    ),
+  },
+  {
+    bereich: "aschaffenburg", name: "Wohnheim Würzburger Straße", slug: "wuerzburger-strasse",
+    adresse: "Würzburger Straße 70, 63743 Aschaffenburg", auftraggeber: "Wohnheime Untermain e. V.", objektleitung: "schuetz", monateZurueck: 10,
+    positionen: leistungen("aufzug", "rwa", "loescher", "notlicht", "heizung", "trinkwasser"),
+  },
+  {
+    bereich: "aschaffenburg", name: "Berufsschulzentrum Leider", slug: "leider",
+    adresse: "Am Floßhafen 2, 63741 Aschaffenburg", auftraggeber: "Schulträger Aschaffenburg", objektleitung: "kern", monateZurueck: 12,
+    positionen: leistungen("aufzug", "bma", "tueren", "notlicht", "blitz", "heizung", "trinkwasser"),
+  },
+
+  // Bereich Friedberg: ein Objekt zum Eingreifen, zwei zum Beobachten
+  {
+    bereich: "friedberg", name: "Verwaltungsgebäude Burgfeld", slug: "burgfeld",
+    adresse: "Homburger Straße 17, 61169 Friedberg (Hessen)", auftraggeber: "Wetterau Verwaltungs GmbH", objektleitung: "vogt", monateZurueck: 12,
+    positionen: leistungen("aufzug", "aufzugHp", "bma", "tueren", "notlicht", ["blitz", { offen: true, fristVorMonaten: 1 }], ["heizung", { offen: true, fristVorMonaten: 1 }]),
+    maengel: [{ posNr: "2.1", beschreibung: "Brandmeldezentrale ersetzen, Ersatzteile nicht mehr lieferbar", kategorie: "erheblicher Mangel", stufe: "freigabe", seitTagen: 9, fristInTagen: 180, angebotEur: 12800 }],
+  },
+  {
+    bereich: "friedberg", name: "Gewerbepark Bad Nauheim", slug: "gewerbepark-bad-nauheim",
+    adresse: "Industriestraße 9, 61231 Bad Nauheim", auftraggeber: "Wetterau Gewerbepark KG", objektleitung: "ernst", monateZurueck: 12,
+    positionen: leistungen("bma", "sprinkler", "loescher", "dguv", ["tor", { anlage: "Hallentore (8 Stück)" }], "heizung"),
+  },
+  {
+    bereich: "friedberg", name: "Reha-Zentrum Bad Nauheim", slug: "reha-bad-nauheim",
+    adresse: "Parkstraße 40, 61231 Bad Nauheim", auftraggeber: "Reha Wetterau gGmbH", objektleitung: "beck", monateZurueck: 12,
+    positionen: leistungen("aufzug", ["aufzugHp", { fristVorMonaten: -2, ...NICHT_VERGEBEN }], "bma", "rwa", "notlicht", "nea", "trinkwasser"),
+  },
+  {
+    bereich: "friedberg", name: "Schulzentrum am Seebach", slug: "seebach",
+    adresse: "Am Seebach 3, 61169 Friedberg (Hessen)", auftraggeber: "Schulträger Wetterau", objektleitung: "frey", monateZurueck: 11,
+    positionen: leistungen("bma", "rwa", "tueren", "notlicht", "blitz", "heizung", "trinkwasser"),
+  },
+  {
+    bereich: "friedberg", name: "Wohnanlage Niddaufer", slug: "niddaufer",
+    adresse: "Am Niddaufer 12, 61118 Bad Vilbel", auftraggeber: "Niddatal Wohnbau eG", objektleitung: "otto", monateZurueck: 12,
+    positionen: leistungen(
+      "aufzug", ["heizung", { offen: true, fristVorMonaten: 1 }], ["rwa", { offen: true, fristVorMonaten: 2 }], "trinkwasser", "hebeanlage",
+      ["tor", { anlage: "Garagentor Tiefgarage" }],
+    ),
+    maengel: [{ posNr: "1.1", beschreibung: "Notruf der Kabine nicht auf die Leitstelle aufgeschaltet", kategorie: "erheblicher Mangel", stufe: "freimeldung", seitTagen: 40, fristInTagen: 5, angebotEur: 900 }],
+  },
+  {
+    bereich: "friedberg", name: "Logistikzentrum Butzbach", slug: "butzbach",
+    adresse: "Im Ostpark 8, 35510 Butzbach", auftraggeber: "Wetterau Logistik GmbH", objektleitung: "lindner", monateZurueck: 12,
+    positionen: leistungen("sprinkler", "sprinklerSv", "bma", "loescher", ["tor", { anlage: "Sektionaltore Verladung (16 Stück)" }], "heizung"),
+  },
+  {
+    bereich: "friedberg", name: "Fachmarktzentrum Fauerbach", slug: "fauerbach",
+    adresse: "Fauerbacher Straße 90, 61169 Friedberg (Hessen)", auftraggeber: "Fauerbach Retail KG", objektleitung: "wagner", monateZurueck: 10,
+    positionen: leistungen("bma", "rwa", "loescher", "notlicht", ["rlt", { anlage: "RLT-Anlage Verkaufsfläche" }], "kaelte"),
   },
 ];

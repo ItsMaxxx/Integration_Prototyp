@@ -126,8 +126,9 @@ export function objektblatt(objektId) {
   };
 }
 
-// Nachweisquote je Monatsende: beim Bereich eine Reihe, bei der Niederlassung eine je Bereich.
-// Dazu die überfälligen Termine je Objekt mit denselben Filtern.
+// Nachweisquote je Monatsende: beim Bereich eine Reihe, bei der Niederlassung eine je Bereich und dazu die
+// Niederlassung gesamt (bei zehn Bereichen ist sie die Linie im Vordergrund). Dazu die überfälligen Termine je
+// Objekt mit denselben Filtern.
 export function verlaufFuer(einheit, objektIds, { monate = 12, ...filter } = {}) {
   const einheiten = db.getAlleEinheiten();
   const termine = filtere(db.getAlleTermine(objektIds), filter);
@@ -142,6 +143,7 @@ export function verlaufFuer(einheit, objektIds, { monate = 12, ...filter } = {})
   const rot = ueberfaellig(termine);
   return {
     reihen,
+    gesamt: bereiche.length ? reihe(einheit.name, einheit.id, termine) : null,
     ueberfaelligJeObjekt: db
       .getAlleObjekte(objektIds)
       .map((o) => ({ id: o.id, name: o.name, slug: o.slug, pfad: objektPfad(o, einheiten), anzahl: rot.filter((t) => t.objekt_id === o.id).length }))

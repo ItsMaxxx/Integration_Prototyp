@@ -34,21 +34,28 @@ function seedeAm(datum) {
 }
 
 for (const datum of ["2026-12-14", "2027-01-01", "2027-01-31", "2027-02-28", "2027-03-02", "2027-08-31"]) {
-  test(`Seed am ${datum}: 17 Objekte mit derselben Ausgangslage`, (t) => {
+  test(`Seed am ${datum}: 64 Objekte in 10 Bereichen mit derselben Ausgangslage`, (t) => {
     t.after(() => mock.timers.reset());
     const { uebersicht, faelle } = seedeAm(datum);
     const { kennzahlen: k, ziele, bereiche, objekte } = uebersicht;
 
-    assert.deepEqual(bereiche.map((b) => [b.name, b.stand.gesamt]), [["Bereich Darmstadt", 6], ["Bereich Frankfurt", 6], ["Bereich Wiesbaden", 5]]);
-    assert.deepEqual(k.stand, { eingreifen: 3, beobachten: 4, im_plan: 10, gesamt: 17 });
-    assert.equal(k.svUeberfaellig, 3);
-    assert.equal(k.ueberfaellig, 15);
+    assert.deepEqual(bereiche.map((b) => [b.name, b.stand.gesamt]), [
+      ["Bereich Aschaffenburg", 6], ["Bereich Bad Homburg", 7], ["Bereich Darmstadt", 6], ["Bereich Frankfurt", 6], ["Bereich Friedberg", 7],
+      ["Bereich Hanau", 6], ["Bereich Mainz", 7], ["Bereich Offenbach", 6], ["Bereich Rüsselsheim", 6], ["Bereich Wiesbaden", 7],
+    ]);
+    assert.deepEqual(k.stand, { eingreifen: 9, beobachten: 14, im_plan: 41, gesamt: 64 });
+    assert.equal(k.svUeberfaellig, 6);
+    assert.equal(k.ueberfaellig, 45);
     assert.ok(k.quote >= 85 && k.quote < ziele.zielQuote, `Nachweisquote ${k.quote} %`);
     assert.ok(k.vergabe.gesichert < k.vergabe.gesamt);
     assert.ok(objekte.every((o) => o.objektleitung));
 
+    // Frankfurt ist der Bereich des Demo-Kontos: Durchgang und Produkttest rechnen mit diesen Zahlen
+    const frankfurt = bereiche.find((b) => b.slug === "frankfurt");
+    assert.deepEqual([frankfurt.stand, frankfurt.ueberfaellig, frankfurt.svUeberfaellig], [{ eingreifen: 2, beobachten: 2, im_plan: 2, gesamt: 6 }, 8, 2]);
+
     const anzahl = (art) => faelle.filter((f) => f.art === art).length;
-    assert.deepEqual([anzahl("freigabe"), anzahl("sv"), anzahl("prueffall")], [2, 3, 2]);
+    assert.deepEqual([anzahl("freigabe"), anzahl("sv"), anzahl("prueffall")], [4, 6, 3]);
 
     const zuSpaet = db.prepare("SELECT COUNT(*) AS n FROM protokolle WHERE date(eingegangen_am) >= ?").get(datum).n;
     assert.equal(zuSpaet, 0, "kein Bericht liegt in der Zukunft");
@@ -76,7 +83,7 @@ test("Drei Demo-Konten, je Ebene eines; erfundene Objektleitungen können sich n
   seedeAm("2026-12-14");
   const [demo, ...erfunden] = q.getAlleBenutzer();
   const leitungen = erfunden.splice(-2);
-  assert.equal(erfunden.length, 16);
+  assert.equal(erfunden.length, 63);
   for (const b of erfunden) {
     assert.equal(login(b.email, "gesperrt", "objektleitung").success, false);
     assert.deepEqual(faelligeMails(b), []);

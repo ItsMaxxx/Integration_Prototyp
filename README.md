@@ -85,7 +85,7 @@ npm test
 ```
 Dann http://objekt.localhost:5173 usw. Die Datenbank liegt in `backend/data/`; zum Zurücksetzen den Ordner löschen.
 
-PROOFM ist als Website gebaut (noch lokal). Mit diesen Testanmeldedaten meldet man sich als unsere Hauptpersona Martin Schneider an. Er ist Objektleiter und betreut genau ein großes Objekt (insgesamt gibt es 17 Objekte in 3 Bereichen, jedes mit eigener Objektleitung). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen als PDF per Mail (das eben noch nicht). Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
+PROOFM ist als Website gebaut (noch lokal). Mit diesen Testanmeldedaten meldet man sich als unsere Hauptpersona Martin Schneider an. Er ist Objektleiter und betreut genau ein großes Objekt (insgesamt gibt es 64 Objekte in 10 Bereichen, jedes mit eigener Objektleitung). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen als PDF per Mail (das eben noch nicht). Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
 
 PROOFM schließt genau diese Lücke: Soll (LV) und Ist (Protokoll) werden automatisch verbunden.
 
@@ -97,7 +97,7 @@ Jede Ebene hat eine eigene Subdomain und ein eigenes Konto, das nur dort gilt:
 |---|---|---|---|---|---|
 | Objektleitung | **http://objekt.localhost:8080** | `objektleiter@proofm.de` | `proofm2026` | Martin Schneider | Bürohaus Mainzer Landstraße |
 | Bereichsleitung | **http://bereich.localhost:8080** | `bereichsleiter@proofm.de` | `proofm2026` | Claudia Berger | Bereich Frankfurt (6 Objekte) |
-| Niederlassungsleitung | **http://niederlassung.localhost:8080** | `niederlassungsleiter@proofm.de` | `proofm2026` | Thomas Reuter | Niederlassung Rhein-Main (3 Bereiche, 17 Objekte) |
+| Niederlassungsleitung | **http://niederlassung.localhost:8080** | `niederlassungsleiter@proofm.de` | `proofm2026` | Thomas Reuter | Niederlassung Rhein-Main (10 Bereiche, 64 Objekte) |
 
 Was die Ebenen sehen und tun:
 

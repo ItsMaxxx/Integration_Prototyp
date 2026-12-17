@@ -76,7 +76,7 @@ export default function Maengel({ kontext }) {
                 <span className="leise">{[m.anlage || 'noch keiner Anlage zugeordnet', !kontext.objekt && m.objekt_name].filter(Boolean).join(' · ')}</span>
                 <span className="zeile">
                   <MangelChip status={m.status} />
-                  {m.wartet_auf_leitung && <span className="chip chip--gelb">wartet auf Leitung</span>}
+                  {m.wartet_auf_leitung && <span className="chip chip--gelb">wartet auf {m.bereichsleitung?.name || 'Bereichsleitung'}</span>}
                   {m.frist && <span className={istUeberfaellig(m) ? 'text-rot' : 'leise'}>bis {datum(m.frist)}{istUeberfaellig(m) && ' · überfällig'}</span>}
                 </span>
               </Link>
@@ -149,7 +149,11 @@ function Mangel({ id, kontext, onGeaendert }) {
       {mangel.wartet_auf_leitung && (
         <div className="banner banner--gelb">
           <span>
-            <strong>Wartet auf Freigabe der Bereichsleitung.</strong> Das Angebot über {euro(mangel.angebot_eur)} liegt über der Grenze von {euro(mangel.freigabe_grenze_eur)}.
+            <strong>
+              Wartet auf Freigabe {mangel.bereichsleitung ? <>durch {mangel.bereichsleitung.name} (Bereichsleitung{mangel.bereichsleitung.email && <>, <a href={`mailto:${mangel.bereichsleitung.email}`}>{mangel.bereichsleitung.email}</a></>})</> : 'der Bereichsleitung'}.
+            </strong>{' '}
+            Das Angebot über {euro(mangel.angebot_eur)} liegt über der Grenze von {euro(mangel.freigabe_grenze_eur)}.
+            {!mangel.bereichsleitung && ' Für diesen Bereich ist keine Bereichsleitung hinterlegt.'}
           </span>
           {kontext.leitung === 'bereich' && <button className="btn btn--primaer" onClick={() => sende(`/api/maengel/${id}/freigeben`, { method: 'POST' })}>Freigeben</button>}
         </div>

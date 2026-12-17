@@ -10,12 +10,18 @@ Der Prototyp setzt die Roadmap-Stufe **„Now“** aus dem Strategiedokument um:
 | Baustein | Umsetzung im Prototyp |
 |---|---|
 | 1 · LV-Ingestion | LV als **XLSX, CSV oder PDF** hochladen → Positionen (Pos., Anlage, Leistung, Norm, Zyklus, Preis, intern/extern) werden extrahiert → Vorschau prüfen/korrigieren → übernehmen |
-| 2 · Wartungsplan & Disposition | Positionen mit gleichem Anlagennamen werden zu einer **Anlage** gebündelt (z. B. Aufzug: Wartung + Hauptprüfung); Termine für 24 Monate aus dem Zyklus, SV-Prüfungen rollierend ab dem tatsächlichen Prüfdatum; je Position intern (Kostenstelle) oder extern (Nachunternehmer) |
+| 2 · Wartungsplan & Vergabe | Positionen mit gleichem Anlagennamen werden zu einer **Anlage** gebündelt (z. B. Aufzug: Wartung + Hauptprüfung); Termine für 24 Monate aus dem Zyklus, SV-Prüfungen rollierend ab dem tatsächlichen Prüfdatum; je Position intern (Kostenstelle) oder extern (Nachunternehmer) |
 | 3 · Nachweis-Engine | Protokolle per Upload (intern) oder **Nachunternehmer-Portal mit Zugangscode je Firma** → Text lesen → automatisch der richtigen Wartungsposition zuordnen → Status „nachgewiesen“. Mängel werden als Folgeaufgaben extrahiert. Unsichere Fälle werden **Prüffälle** mit Begründung (Human-in-the-Loop). Mängel laufen in sieben Stufen bis zur Nachprüfung, Angebote über der Freigabegrenze gibt die Bereichsleitung frei |
-| 4 · Eskalation & Ampel | Ampel je Termin (grün = nachgewiesen, gelb = **jetzt beauftragen**: Vorwarnzeit läuft, noch nicht vergeben, rot = überfällig), Vorwarnzeit standardmäßig 9 Monate, Nachweisquote je Objekt, Eskalationsliste, Vorschau der nächsten 3/6/9/12 Monate, **Northstar**: automatisch zugeordnete Nachweise pro Woche |
-| 5 · Rollen & Berichte (v2) | **Drei Subdomains mit eigener Anmeldung** für Objekt-, Bereichs- und Niederlassungsleitung, Zugriffsschutz je Ebene; Rückblick (Monat, Quartal, Jahr), Ausblick und Anlagenblatt als Druckansicht; E-Mail-Erinnerungen (optional per SMTP) |
+| 4 · Eskalation & Ampel | Ampel je Termin (grün = nachgewiesen, blau = beauftragt, gelb = **jetzt beauftragen**: Vorwarnzeit läuft, noch nicht vergeben, grau = in Zukunft, rot = überfällig), Vorwarnzeit standardmäßig 9 Monate, Nachweisquote je Objekt, Eskalationsliste, Vorschau der nächsten 3/6/9/12 Monate, **Northstar**: automatisch zugeordnete Nachweise pro Woche |
+| 5 · Rollen & Berichte (v2) | **Drei Subdomains mit eigener Anmeldung** für Objekt-, Bereichs- und Niederlassungsleitung, Zugriffsschutz je Ebene; Kennzahlen und Grafiken je Ebene, Entscheidungen und Ziele der Leitung; Rückblick (Monat, Quartal, Jahr), Ausblick und Anlagenblatt als Druckansicht; E-Mail-Erinnerungen (optional per SMTP) |
 
 Bewusst **nicht** enthalten: Beschaffungsstrecke, Auftraggeber-Lesezugang, ERP-/CAFM-Schnittstellen, Mail-Inbox (IMAP).
+
+Hauptpersona ist Martin Schneider: Objektleiter, betreut genau ein großes Objekt (insgesamt gibt es 64 Objekte in
+10 Bereichen, jedes mit eigener Objektleitung). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen
+als PDF per Mail. Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im
+entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
+PROOFM schließt diese Lücke: Soll (LV) und Ist (Protokoll) werden automatisch verbunden.
 
 ---
 
@@ -60,6 +66,8 @@ docker compose down -v
 docker compose up -d --build
 ```
 `down -v` löscht die alte Datenbank, damit die aktuellen Demo-Daten angelegt werden (eigene Uploads gehen dabei verloren).
+Ohne Zurücksetzen lehnt das Backend eine Datenbank mit älterem Schema beim Start mit einer Meldung ab, weil es keine
+Migrationen gibt.
 
 ### Wenn etwas nicht geht
 
@@ -81,10 +89,6 @@ npm run dev        # Backend auf :3000, Frontend auf :5173
 npm test
 ```
 Dann http://objekt.localhost:5173 usw. Die Datenbank liegt in `backend/data/`; zum Zurücksetzen den Ordner löschen.
-
-PROOFM ist als Website gebaut (noch lokal). Mit diesen Testanmeldedaten meldet man sich als unsere Hauptpersona Martin Schneider an. Er ist Objektleiter und betreut genau ein großes Objekt (insgesamt gibt es 64 Objekte in 10 Bereichen, jedes mit eigener Objektleitung). Die Pflichten stehen im Leistungsverzeichnis (LV), die Nachweise kommen als PDF per Mail (das eben noch nicht). Die Verbindung zwischen beiden stellt er heute von Hand her, mit Excel, Outlook und Fileshare. Fehlt im entscheidenden Moment ein Nachweis, wird eine Vertragsstrafe fällig, auch wenn die Wartung tatsächlich erledigt wurde.
-
-PROOFM schließt genau diese Lücke: Soll (LV) und Ist (Protokoll) werden automatisch verbunden.
 
 ### Logins
 
@@ -109,17 +113,14 @@ Die Werte kommen beim ersten Start aus der `.env` (`DEMO_EMAIL`, `DEMO_EMAIL_BER
 Wer sie dort ändert, muss die Datenbank danach zurücksetzen.
 
 `*.localhost` funktioniert in Chrome, Edge und Firefox ohne weitere Einrichtung. `http://localhost:8080` zeigt nur den Wegweiser zu
-den drei Anmeldungen. Auf einem Server braucht es DNS-Einträge für die drei Subdomains, eine reine IP-Adresse reicht nicht.
+den drei Anmeldungen. Auf einem Server braucht es DNS-Einträge für die drei Subdomains, eine reine IP-Adresse reicht nicht
+(siehe [Online hosten](#online-hosten-render)).
 
 Beim ersten Start werden automatisch 64 erfundene Demo-Objekte in 10 Bereichen der Niederlassung Rhein-Main angelegt, mit
 Historie, Mängeln, Prüffällen und je einer (erfundenen) Objekt- und Bereichsleitung. Als Objektleitung sieht Martin Schneider nur das Bürohaus Mainzer Landstraße. Einige Termine sind bewusst **überfällig**, damit Ampel und Eskalation etwas zeigen.
 Alle Daten sind relativ zum Tag des ersten Starts.
 
-Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`
-
-> **Update auf v2 (Schema v3):** Eine ältere Datenbank wird beim Start mit einer Meldung abgelehnt, weil es keine
-> Migrationen gibt. Einmal zurücksetzen (`docker compose down -v`, lokal den Ordner `backend/data` löschen), danach
-> legt der Start Demo-Benutzer und Demo-Daten neu an. Auch neue Demo-Daten und die drei Demo-Konten erscheinen erst nach dem Zurücksetzen.
+Zurücksetzen (Datenbank + Uploads löschen): `docker compose down -v`, ohne Docker den Ordner `backend/data` löschen.
 
 ## Demo-Ablauf (ca. 5 Minuten)
 
@@ -150,17 +151,40 @@ Start als Objektleitung auf http://objekt.localhost:8080.
 ## Online hosten (Render)
 
 Das `Dockerfile` im Projekt-Root ist eine Ein-Container-Variante: Das Backend liefert die gebaute Oberfläche selbst aus,
-nginx entfällt. Render: **New Web Service** → dieses Repo → Language **Docker** → Instance Type **Free** →
-Umgebungsvariablen `SESSION_SECRET`, `DEMO_EMAIL`, `DEMO_PASSWORT` (optional `ANTHROPIC_API_KEY`) eintragen.
-Als `DEMO_PASSWORT` nicht den Wert aus `.env.example` nehmen – der steht öffentlich im Repo. `ANTHROPIC_API_KEY` nur
-mit Ausgabenlimit setzen: Das Upload-Portal ist ohne Login erreichbar. Den Port gibt Render über `PORT` vor.
+nginx entfällt. GitHub Pages reicht nicht, weil es nur statische Dateien ausliefert; PROOFM braucht das Node-Backend.
 
-Die Rolle hängt an der Subdomain (`objekt.…`, `bereich.…`, `niederlassung.…`). Unter der Render-Adresse
-`…onrender.com` erscheint deshalb nur der Wegweiser. Für die Anmeldung braucht der Dienst eine eigene Domain mit den drei
-Subdomains (in Render unter **Custom Domains** eintragen, beim Domain-Anbieter je ein CNAME auf den Render-Dienst).
+**1. Dienst anlegen:** Render → **New Web Service** → dieses Repo, Branch `main` → Language **Docker** → Instance Type
+**Free**. Umgebungsvariablen:
+
+| Variable | Wert |
+|---|---|
+| `SESSION_SECRET` | mindestens 32 zufällige Zeichen (siehe Quickstart) |
+| `DEMO_EMAIL` / `DEMO_EMAIL_BEREICH` / `DEMO_EMAIL_NIEDERLASSUNG` | Demo-Konten, z. B. wie in `.env.example` |
+| `DEMO_PASSWORT` | ein eigenes, langes Passwort, **nicht** den Wert aus `.env.example` (der steht öffentlich im Repo) |
+| `BASIS_URL` | `https://<eigene-domain>` (für Links in E-Mails) |
+| `ANTHROPIC_API_KEY` | optional, nur mit Ausgabenlimit: Die Upload-Seite ist ohne Login erreichbar |
+
+Den Port gibt Render über `PORT` vor, `TRUST_PROXY=1` setzt das Dockerfile (Render steht als HTTPS-Proxy davor, das
+Sitzungs-Cookie gilt dann nur verschlüsselt). Jeder Push auf `main` baut den Dienst neu.
+
+**2. Eigene Domain mit drei Subdomains:** Die Rolle hängt an der Subdomain. Unter der Render-Adresse `…onrender.com`
+erscheint deshalb nur der Wegweiser, anmelden kann man sich dort nicht. Gebraucht wird eine eigene Domain, z. B. bei
+STRATO, und darunter:
+
+| Subdomain | DNS-Eintrag beim Domain-Anbieter |
+|---|---|
+| `objekt.<domain>` | CNAME auf `<dienst>.onrender.com` |
+| `bereich.<domain>` | CNAME auf `<dienst>.onrender.com` |
+| `niederlassung.<domain>` | CNAME auf `<dienst>.onrender.com` |
+
+In Render unter **Settings › Custom Domains** alle drei eintragen und jeweils **Verify** klicken. Render stellt die
+HTTPS-Zertifikate selbst aus, sobald der DNS-Eintrag sichtbar ist (bei STRATO meist nach einigen Minuten bis Stunden).
+STRATO erlaubt keine Wildcard-Einträge (`*.<domain>`), deshalb drei einzelne. Der kostenlose Render-Tarif enthält zwei
+eigene Domains, jede weitere kostet 0,25 $ im Monat. Ohne eigene Domain zeigt `…onrender.com` weiter nur den Wegweiser.
 
 Im Free-Tarif schläft der Dienst nach ca. 15 Minuten ohne Besucher ein (erster Aufruf danach ~1 Minute), und die
-Datenbank wird bei jedem Neustart frisch aus den Demo-Daten angelegt.
+Datenbank wird bei jedem Neustart frisch aus den Demo-Daten angelegt. Vor einem Interview die Seite also kurz vorher
+einmal aufrufen.
 
 ---
 
@@ -242,12 +266,12 @@ Integration Prototyp/
 | Methode | Route | Zweck |
 |---|---|---|
 | POST | `/api/login` · `/api/logout` | Session; die Subdomain legt die Rolle fest |
-| GET | `/api/dashboard` | Objekte + Score, Eskalationen, Northstar |
+| GET | `/api/dashboard` | Objekte mit Nachweisquote, Eskalationen, Northstar |
 | GET/POST | `/api/objekte` · `/api/objekte/:id` | Objekte, Detail mit Anlagen, Positionen + Terminen |
 | GET | `/api/vorschau?monate=6&objektId=1` | Anstehende Wartungen und SV-Prüfungen je Monat (3, 6, 9, 12 Monate) |
 | POST | `/api/objekte/:id/lv` | LV hochladen → Vorschlag |
 | POST | `/api/objekte/:id/lv/:lvId/uebernehmen` | Positionen speichern + Termine erzeugen |
-| PATCH | `/api/positionen/:id` | Disposition intern/extern |
+| PATCH | `/api/positionen/:id` | Vergabe intern/extern |
 | POST | `/api/objekte/:id/protokolle` | Protokolle hochladen → Zuordnung |
 | GET | `/api/protokolle?zuordnung=pruefen` | Prüffälle |
 | POST | `/api/protokolle/:id/bestaetigen` · `/aufheben` | Human-in-the-Loop |
@@ -267,6 +291,6 @@ Integration Prototyp/
 - Termine reichen 24 Monate ab Planstart; liegt die nächste Frist dahinter (z. B. SV-Prüfung alle 36 Monate), wird sie trotzdem angelegt.
 - Der Upload-Link gilt je Objekt; jede Firma meldet sich dort mit ihrem eigenen Zugangscode an.
 - Eine Unterschrift als Bild im PDF erkennt die Textsuche nicht. PROOFM meldet dann „nicht gefunden“, lehnt den Bericht aber nicht ab.
-- Kein eigenes HTTPS. Für eine öffentliche Installation einen HTTPS-Proxy vor nginx setzen, der den Host-Kopf unverändert weitergibt (die Subdomain entscheidet über die Rolle) und `X-Forwarded-Proto` setzt, dazu `TRUST_PROXY=2`. Das Sitzungs-Cookie ist dann automatisch nur verschlüsselt gültig. Ein eigenes, langes `DEMO_PASSWORT` wählen.
+- Kein eigenes HTTPS (auf Render übernimmt das der Hoster). Für eine eigene öffentliche Installation mit docker-compose einen HTTPS-Proxy vor nginx setzen, der den Host-Kopf unverändert weitergibt (die Subdomain entscheidet über die Rolle) und `X-Forwarded-Proto` setzt, dazu `TRUST_PROXY=2`. Das Sitzungs-Cookie ist dann automatisch nur verschlüsselt gültig. Ein eigenes, langes `DEMO_PASSWORT` wählen.
 - Sicherheit (geprüft am 15.12.2026): Alle SQL-Abfragen mit Platzhaltern; jede Route prüft Rolle und Sicht im Backend; hochgeladene Dateien werden mit dem Typ ihrer Endung, `nosniff` und ohne Skripte ausgeliefert; schreibende Anfragen von fremden Seiten (Origin) werden abgewiesen; Sicherheitsköpfe in `frontend/nginx.conf`. Details in `backend/test/sicherheit.test.js`.
 

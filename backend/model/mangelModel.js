@@ -8,10 +8,18 @@ import { istLeitung, ziele } from "./zugriffModel.js";
 
 const grenzeFuer = (mangel) => ziele(db.getObjektById(mangel.objekt_id).einheit_id).freigabeGrenzeEur;
 
-// Angaben für die Oberfläche: Freigabegrenze und ob das Angebot noch auf die Leitung wartet
+// Wer im Bereich des Objekts freigibt (null = keine Bereichsleitung hinterlegt)
+function bereichsleitungFuer(mangel) {
+  const einheitId = db.getObjektById(mangel.objekt_id).einheit_id;
+  const l = db.getBereichsleitungen().find((b) => b.einheit_id === einheitId);
+  return l ? { name: l.name, email: l.email } : null;
+}
+
+// Angaben für die Oberfläche: Freigabegrenze, ob das Angebot noch auf die Leitung wartet und wer freigibt
 export function mitFreigabe(mangel) {
   const grenze = grenzeFuer(mangel);
-  return { ...mangel, freigabe_grenze_eur: grenze, wartet_auf_leitung: brauchtFreigabe(mangel, grenze) };
+  const wartet = brauchtFreigabe(mangel, grenze);
+  return { ...mangel, freigabe_grenze_eur: grenze, wartet_auf_leitung: wartet, bereichsleitung: wartet ? bereichsleitungFuer(mangel) : null };
 }
 
 export const detail = (id) => ({ ...mitFreigabe(db.getMangelById(id)), historie: db.getMangelHistorie(id) });

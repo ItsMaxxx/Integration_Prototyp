@@ -21,7 +21,7 @@ RUN npm ci -w backend --omit=dev
 COPY backend/ backend/
 COPY --from=builder /app/frontend/dist /app/frontend-dist
 
-# Feste Werte im Container; SESSION_SECRET, DEMO_EMAIL, DEMO_PASSWORT kommen vom Hoster.
+# Feste Werte im Container; SESSION_SECRET kommt vom Hoster.
 # TRUST_PROXY=1: Render setzt einen HTTPS-Proxy davor, das Sitzungs-Cookie gilt dann nur verschlüsselt.
 ENV APP_PORT=3000 \
     DB_PATH=/app/data/proofm.db \

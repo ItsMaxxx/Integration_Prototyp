@@ -8,6 +8,7 @@ import db, * as q from "../model/database.js";
 import { erzeugeTermine, planeFolgetermine } from "../model/planModel.js";
 import { ordneAnlagenZu } from "../model/anlageModel.js";
 import { BENACHRICHTIGUNGEN } from "../model/einstellungenModel.js";
+import { hashPasswort } from "../model/authModel.js";
 import { vervollstaendige } from "../controller/lib/lvParser.js";
 import { analysiereText, ordneZu } from "../controller/lib/matcher.js";
 import { pruefeWechsel, STUFEN } from "../controller/lib/mangelStatus.js";
@@ -48,12 +49,12 @@ function legeEinheitenAn() {
   );
 }
 
-// Erfundene Kolleginnen und Kollegen: kein gültiger Passwort-Hash (Anmeldung unmöglich), alle E-Mails abgeschaltet
+// Erfundene Kolleginnen und Kollegen: eigener Demo-Zugang (demo-daten.js), alle E-Mails abgeschaltet
 function legeObjektleitungenAn() {
   const keineMails = JSON.stringify(Object.fromEntries(Object.keys(BENACHRICHTIGUNGEN).map((k) => [k, false])));
   return Object.fromEntries(
-    Object.entries(OBJEKTLEITUNGEN).map(([schluessel, { name, email }]) => {
-      const id = q.insertBenutzer({ name, email, passwortHash: "gesperrt" });
+    Object.entries(OBJEKTLEITUNGEN).map(([schluessel, { name, email, passwort }]) => {
+      const id = q.insertBenutzer({ name, email, passwortHash: hashPasswort(passwort) });
       q.insertRolle({ benutzerId: id, rolle: "objektleitung" });
       q.upsertEinstellungen(id, { vorwarnungMonate: VORWARNUNG_STANDARD_MONATE, benachrichtigungen: keineMails });
       return [schluessel, id];
@@ -61,12 +62,12 @@ function legeObjektleitungenAn() {
   );
 }
 
-// Erfundene Bereichsleitungen wie die Objektleitungen: Anmeldung unmöglich, keine Mails
+// Erfundene Bereichsleitungen wie die Objektleitungen: eigener Demo-Zugang, keine Mails
 function legeBereichsleitungenAn(bereiche) {
   const keineMails = JSON.stringify(Object.fromEntries(Object.keys(BENACHRICHTIGUNGEN).map((k) => [k, false])));
-  for (const [slug, { name, email }] of Object.entries(BEREICHSLEITUNGEN)) {
+  for (const [slug, { name, email, passwort }] of Object.entries(BEREICHSLEITUNGEN)) {
     if (!bereiche[slug]) continue;
-    const id = q.insertBenutzer({ name, email, passwortHash: "gesperrt" });
+    const id = q.insertBenutzer({ name, email, passwortHash: hashPasswort(passwort) });
     q.insertRolle({ benutzerId: id, rolle: "bereichsleitung", einheitId: bereiche[slug] });
     q.upsertEinstellungen(id, { vorwarnungMonate: VORWARNUNG_STANDARD_MONATE, benachrichtigungen: keineMails });
   }

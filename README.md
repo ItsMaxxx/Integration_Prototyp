@@ -96,9 +96,9 @@ Jede Ebene hat eine eigene Subdomain und ein eigenes Konto, das nur dort gilt:
 
 | Ebene | Adresse | E-Mail | Passwort | Person | Sieht |
 |---|---|---|---|---|---|
-| Objektleitung | **http://objekt.localhost:8080** | `objektleiter@proofm.de` | `proofm2026` | Martin Schneider | Bürohaus Mainzer Landstraße |
-| Bereichsleitung | **http://bereich.localhost:8080** | `bereichsleiter@proofm.de` | `proofm2026` | Claudia Berger | Bereich Frankfurt (6 Objekte) |
-| Niederlassungsleitung | **http://niederlassung.localhost:8080** | `niederlassungsleiter@proofm.de` | `proofm2026` | Thomas Reuter | Niederlassung Rhein-Main (10 Bereiche, 64 Objekte) |
+| Objektleitung | **http://objekt.localhost:8080** | `martin.schneider@proofm.de` | `Schneider-3318` | Martin Schneider | Bürohaus Mainzer Landstraße |
+| Bereichsleitung | **http://bereich.localhost:8080** | `claudia.berger@proofm.de` | `Berger-4358` | Claudia Berger | Bereich Frankfurt (6 Objekte) |
+| Niederlassungsleitung | **http://niederlassung.localhost:8080** | `thomas.reuter@proofm.de` | `Reuter-7568` | Thomas Reuter | Niederlassung Rhein-Main (10 Bereiche, 64 Objekte) |
 
 Was die Ebenen sehen und tun:
 
@@ -109,8 +109,9 @@ Was die Ebenen sehen und tun:
 | Niederlassungsleitung | Summen je Bereich; Filter nach Bereich und Objekt | Ziele und Grenzen setzen, sonst nur lesen |
 
 Externe Firmen brauchen kein Konto, aber einen Zugangscode: Link und Codes stehen unter Nachweise › Upload-Seite für Betriebe.
-Die Werte kommen beim ersten Start aus der `.env` (`DEMO_EMAIL`, `DEMO_EMAIL_BEREICH`, `DEMO_EMAIL_NIEDERLASSUNG`, `DEMO_PASSWORT`).
-Wer sie dort ändert, muss die Datenbank danach zurücksetzen.
+Dazu hat jede erfundene Bereichs- und Objektleitung einen eigenen Zugang (`vorname.nachname@proofm.de`), z. B. die Bereichsleitung
+Offenbach `andrea.schaefer@proofm.de` / `Schaefer-2721`. `npm run zugaenge` listet alle 75 Zugänge auf. Alle Konten und
+Passwörter stehen in `backend/scripts/demo-daten.js` und damit öffentlich im Repo: Es ist ein Prototyp mit erfundenen Personen.
 
 `*.localhost` funktioniert in Chrome, Edge und Firefox ohne weitere Einrichtung. `http://localhost:8080` zeigt nur den Wegweiser zu
 den drei Anmeldungen. Auf einem Server braucht es DNS-Einträge für die drei Subdomains, eine reine IP-Adresse reicht nicht
@@ -159,8 +160,6 @@ nginx entfällt. GitHub Pages reicht nicht, weil es nur statische Dateien auslie
 | Variable | Wert |
 |---|---|
 | `SESSION_SECRET` | mindestens 32 zufällige Zeichen (siehe Quickstart) |
-| `DEMO_EMAIL` / `DEMO_EMAIL_BEREICH` / `DEMO_EMAIL_NIEDERLASSUNG` | Demo-Konten, z. B. wie in `.env.example` |
-| `DEMO_PASSWORT` | ein eigenes, langes Passwort, **nicht** den Wert aus `.env.example` (der steht öffentlich im Repo) |
 | `BASIS_URL` | `https://<eigene-domain>` (für Links in E-Mails) |
 | `ANTHROPIC_API_KEY` | optional, nur mit Ausgabenlimit: Die Upload-Seite ist ohne Login erreichbar |
 
@@ -255,8 +254,6 @@ Integration Prototyp/
 | `SESSION_SECRET` | ✓ | Geheimnis für Session-Cookies, mindestens 32 zufällige Zeichen |
 | `DB_PATH` | ✓ | SQLite-Datei (Container: `/app/data/proofm.db`) |
 | `UPLOAD_DIR` | ✓ | Ablage für LVs/Protokolle (Container: `/app/data/uploads`) |
-| `DEMO_EMAIL` / `DEMO_PASSWORT` | ✓ | Demo-Konto der Objektleitung, wird beim ersten Start angelegt |
-| `DEMO_EMAIL_BEREICH` / `DEMO_EMAIL_NIEDERLASSUNG` | – | Demo-Konten der Leitung, gleiches Passwort (Standard: siehe Tabelle oben) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_VON` | – | E-Mail-Erinnerungen; ohne `SMTP_HOST` stehen sie nur im Log |
 | `TRUST_PROXY` | – | Zahl der Proxys vor dem Backend (docker-compose: 1 für nginx, mit einem weiteren HTTPS-Proxy davor: 2). Lokal leer lassen |
 | `BASIS_URL` | – | Öffentliche Adresse ohne Subdomain für Links in E-Mails (Standard `http://localhost:8080`) |
@@ -287,10 +284,10 @@ Integration Prototyp/
 ## Bekannte Grenzen des Prototyps
 
 - Die Niederlassung sieht nur zu und setzt Ziele. Freigeben, erinnern und Objekte verwalten macht die Bereichsleitung, Arbeit im Objekt nur die Objektleitung.
-- Drei Demo-Konten, je Ebene eines; die übrigen Objektleitungen sind erfunden und können sich nicht anmelden. Die Bereichsleitung kann weitere Objektleitungen anlegen. Konten für die Leitung, Passwort ändern und Konten löschen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
+- Drei Hauptkonten, je Ebene eines; dazu ein Zugang je erfundener Bereichs- und Objektleitung mit öffentlichem Passwort (`npm run zugaenge`), ohne E-Mails. Die Bereichsleitung kann weitere Objektleitungen anlegen. Konten für die Leitung, Passwort ändern und Konten löschen lassen sich noch nicht in der Oberfläche anlegen. Sessions liegen im Arbeitsspeicher (nach einem Neustart neu einloggen).
 - Termine reichen 24 Monate ab Planstart; liegt die nächste Frist dahinter (z. B. SV-Prüfung alle 36 Monate), wird sie trotzdem angelegt.
 - Der Upload-Link gilt je Objekt; jede Firma meldet sich dort mit ihrem eigenen Zugangscode an.
 - Eine Unterschrift als Bild im PDF erkennt die Textsuche nicht. PROOFM meldet dann „nicht gefunden“, lehnt den Bericht aber nicht ab.
-- Kein eigenes HTTPS (auf Render übernimmt das der Hoster). Für eine eigene öffentliche Installation mit docker-compose einen HTTPS-Proxy vor nginx setzen, der den Host-Kopf unverändert weitergibt (die Subdomain entscheidet über die Rolle) und `X-Forwarded-Proto` setzt, dazu `TRUST_PROXY=2`. Das Sitzungs-Cookie ist dann automatisch nur verschlüsselt gültig. Ein eigenes, langes `DEMO_PASSWORT` wählen.
+- Kein eigenes HTTPS (auf Render übernimmt das der Hoster). Für eine eigene öffentliche Installation mit docker-compose einen HTTPS-Proxy vor nginx setzen, der den Host-Kopf unverändert weitergibt (die Subdomain entscheidet über die Rolle) und `X-Forwarded-Proto` setzt, dazu `TRUST_PROXY=2`. Das Sitzungs-Cookie ist dann automatisch nur verschlüsselt gültig. Die Demo-Passwörter sind öffentlich: Für echte Daten eigene Konten anlegen.
 - Sicherheit (geprüft am 15.12.2026): Alle SQL-Abfragen mit Platzhaltern; jede Route prüft Rolle und Sicht im Backend; hochgeladene Dateien werden mit dem Typ ihrer Endung, `nosniff` und ohne Skripte ausgeliefert; schreibende Anfragen von fremden Seiten (Origin) werden abgewiesen; Sicherheitsköpfe in `frontend/nginx.conf`. Details in `backend/test/sicherheit.test.js`.
 

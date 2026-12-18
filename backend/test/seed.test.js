@@ -8,8 +8,6 @@ import path from "node:path";
 const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "proofm-test-"));
 process.env.DB_PATH = path.join(ordner, "test.db");
 process.env.UPLOAD_DIR = path.join(ordner, "uploads");
-process.env.DEMO_EMAIL = "demo@test.example";
-process.env.DEMO_PASSWORT = "nur-im-test";
 const { default: db, ...q } = await import("../model/database.js");
 const { login, seedDemoBenutzer, seedDemoRollen } = await import("../model/authModel.js");
 const { seedDemo } = await import("../scripts/seed.js");
@@ -17,6 +15,7 @@ const { cockpit, entscheidungen } = await import("../model/cockpitModel.js");
 const { faelligeMails } = await import("../model/erinnerungModel.js");
 const { heimFuer, startseiteFuer } = await import("../model/einstellungenModel.js");
 const { objekteUnter, sichtbareObjekte } = await import("../model/zugriffModel.js");
+const { BEREICHSLEITUNGEN, HAUPTKONTEN, OBJEKTLEITUNGEN } = await import("../scripts/demo-daten.js");
 after(() => {
   db.close();
   fs.rmSync(ordner, { recursive: true, force: true });
@@ -86,31 +85,33 @@ test("Prüffälle schlagen die richtige Anlage vor, Mängel haben einen Verlauf 
   }
 });
 
-test("Drei Demo-Konten, je Ebene eines; erfundene Objekt- und Bereichsleitungen können sich nicht anmelden und bekommen keine E-Mails", (t) => {
+test("Drei Hauptkonten und ein eigener Zugang je erfundener Person; nur die Hauptkonten bekommen E-Mails", (t) => {
   t.after(() => mock.timers.reset());
   seedeAm("2026-12-14");
   const [demo, ...erfunden] = q.getAlleBenutzer();
   const leitungen = erfunden.splice(-2);
   assert.equal(erfunden.length, 63 + 9, "63 Objektleitungen und 9 Bereichsleitungen");
-  for (const b of erfunden) {
-    assert.equal(login(b.email, "gesperrt", "objektleitung").success, false);
-    assert.equal(login(b.email, "gesperrt", "bereichsleitung").success, false);
-    assert.deepEqual(faelligeMails(b), []);
-  }
+  assert.deepEqual([demo, ...leitungen].map((b) => b.email), Object.values(HAUPTKONTEN).map((p) => p.email));
+  for (const b of erfunden) assert.deepEqual(faelligeMails(b), []);
 
-  // Je Ebene ein Konto, das nur an der eigenen Oberfläche gilt
+  // Jede Person meldet sich mit ihrem eigenen Passwort an, und nur an der Oberfläche ihrer Ebene
   const ROLLEN = ["objektleitung", "bereichsleitung", "niederlassungsleitung"];
-  [demo, ...leitungen].forEach((b, i) => {
-    assert.deepEqual(ROLLEN.filter((rolle) => login(b.email, "nur-im-test", rolle).success), [ROLLEN[i]]);
-    assert.equal(login(b.email, "nur-im-test").success, false, "ohne Ebene keine Anmeldung");
-  });
+  const personen = [...Object.values(HAUPTKONTEN), ...Object.values(BEREICHSLEITUNGEN), ...Object.values(OBJEKTLEITUNGEN)];
+  assert.equal(new Set(personen.map((p) => p.passwort)).size, personen.length, "jedes Passwort nur einmal");
+  const passwort = Object.fromEntries(personen.map((p) => [p.email, p.passwort]));
+  for (const b of [demo, ...leitungen, ...erfunden]) {
+    const eigene = q.getRollen(b.id).map((r) => r.rolle);
+    assert.deepEqual(ROLLEN.filter((rolle) => login(b.email, passwort[b.email], rolle).success), eigene, b.email);
+    assert.equal(login(b.email, "falsch", eigene[0]).success, false);
+    assert.equal(login(b.email, passwort[b.email]).success, false, "ohne Ebene keine Anmeldung");
+  }
 
   // Jede Objektleitung hat genau ein Objekt
   const objektleitungen = erfunden.filter((b) => q.getRollen(b.id).some((r) => r.rolle === "objektleitung"));
   assert.equal(objektleitungen.length, 63);
   const jeLeitung = [demo, ...objektleitungen].map((b) => sichtbareObjekte({ id: b.id, rolle: "objektleitung" }).length);
   assert.deepEqual(new Set(jeLeitung), new Set([1]));
-  const { user } = login(demo.email, "nur-im-test", "objektleitung");
+  const { user } = login(demo.email, HAUPTKONTEN.objektleitung.passwort, "objektleitung");
   assert.equal(heimFuer(user), "/rhein-main/frankfurt/mainzer-landstrasse");
   assert.equal(startseiteFuer(user), "/rhein-main/frankfurt/mainzer-landstrasse/uebersicht");
   const prueffaelle = q.getProtokolle({ objektIds: sichtbareObjekte({ id: demo.id, rolle: "objektleitung" }), zuordnung: "pruefen" });

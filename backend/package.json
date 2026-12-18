@@ -8,6 +8,7 @@
     "start": "node --disable-warning=ExperimentalWarning controller/app.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch controller/app.js",
     "samples": "node scripts/make-samples.js",
+    "zugaenge": "node scripts/zugaenge.js",
     "test": "node --test"
   },
   "dependencies": {

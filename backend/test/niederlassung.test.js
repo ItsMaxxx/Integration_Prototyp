@@ -8,8 +8,6 @@ import path from "node:path";
 const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "proofm-nl-"));
 process.env.DB_PATH = path.join(ordner, "test.db");
 process.env.UPLOAD_DIR = path.join(ordner, "uploads");
-process.env.DEMO_EMAIL = "demo@test.example";
-process.env.DEMO_PASSWORT = "nur-im-test";
 const { default: db, ...q } = await import("../model/database.js");
 const { seedDemoBenutzer, seedDemoRollen } = await import("../model/authModel.js");
 const { seedDemo } = await import("../scripts/seed.js");

@@ -1,5 +1,7 @@
 "use strict";
 
+import crypto from "crypto";
+
 // Gemeinsame Demo-Daten für den Seed und die Beispieldateien in samples/
 
 export const NACHUNTERNEHMER = [
@@ -78,45 +80,61 @@ export const OFFEN_LASSEN = ["1.1", "2.1", "3.1", "3.2", "5.1"];
 // Portfolio für die Cockpits: 10 Bereiche, 64 Objekte. Alles frei erfunden.
 // ---------------------------------------------------------------------------
 
-// E-Mail einer erfundenen Person: vorname.nachname@demo.example
-const person = (name) => ({
-  name,
-  email: `${name.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(" ", ".")}@demo.example`,
-});
+// Erfundene Person mit eigenem Demo-Zugang: E-Mail vorname.nachname@proofm.de, Passwort Nachname-1234.
+// Die Ziffern hängen fest an der E-Mail, damit jede Person nach jedem Neustart dasselbe Passwort hat. Das ist bewusst
+// kein Geheimnis: Die Personen sind erfunden, die Passwörter stehen öffentlich im Repo.
+const ascii = (s) =>
+  s
+    .replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue")
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const person = (name) => {
+  const email = `${ascii(name).toLowerCase().replace(" ", ".")}@proofm.de`;
+  const ziffern = 1000 + (crypto.createHash("sha256").update(email).digest().readUInt16BE(0) % 9000);
+  return { name, email, passwort: `${ascii(name.split(" ").at(-1))}-${ziffern}` };
+};
 
-// Eine Objektleitung hat genau ein Objekt. Diese hier können sich nicht anmelden und bekommen keine E-Mails.
-// Das Objekt ohne Objektleitung (Bürohaus Mainzer Landstraße) gehört der Demo-Objektleitung aus der .env.
-// Erfundene Bereichsleitungen der übrigen Bereiche (Frankfurt hat das Demo-Konto der Bereichsleitung). Sie können sich
-// nicht anmelden; die Niederlassung sieht sie als Ansprechpartner je Bereich.
+// Die drei Hauptkonten, je Ebene eines: Objektleitung des Bürohauses Mainzer Landstraße, Bereichsleitung Frankfurt,
+// Niederlassungsleitung Rhein-Main. Sie bekommen als einzige E-Mails (nur mit SMTP_HOST).
+export const HAUPTKONTEN = {
+  objektleitung: person("Martin Schneider"),
+  bereichsleitung: person("Claudia Berger"),
+  niederlassungsleitung: person("Thomas Reuter"),
+};
+
+// Eine Objektleitung hat genau ein Objekt. Diese hier melden sich mit ihrem Demo-Zugang an und bekommen keine E-Mails.
+// Das Objekt ohne Objektleitung (Bürohaus Mainzer Landstraße) gehört dem Hauptkonto der Objektleitung.
+// Erfundene Bereichsleitungen der übrigen Bereiche (Frankfurt hat das Demo-Konto der Bereichsleitung). Sie melden sich
+// mit ihrem Demo-Zugang an und bekommen keine E-Mails; die Niederlassung sieht sie als Ansprechpartner je Bereich.
 export const BEREICHSLEITUNGEN = {
-  wiesbaden: { name: "Markus Lehmann", email: "markus.lehmann@demo.example" },
-  darmstadt: { name: "Sabine Koch", email: "sabine.koch@demo.example" },
-  mainz: { name: "Daniel Weber", email: "daniel.weber@demo.example" },
-  offenbach: { name: "Andrea Schäfer", email: "andrea.schaefer@demo.example" },
-  hanau: { name: "Michael Becker", email: "michael.becker@demo.example" },
-  "bad-homburg": { name: "Katrin Meyer", email: "katrin.meyer@demo.example" },
-  ruesselsheim: { name: "Stefan Wagner", email: "stefan.wagner@demo.example" },
-  aschaffenburg: { name: "Julia Zimmermann", email: "julia.zimmermann@demo.example" },
-  friedberg: { name: "Oliver Hartung", email: "oliver.hartung@demo.example" },
+  wiesbaden: person("Markus Lehmann"),
+  darmstadt: person("Sabine Koch"),
+  mainz: person("Daniel Weber"),
+  offenbach: person("Andrea Schäfer"),
+  hanau: person("Michael Becker"),
+  "bad-homburg": person("Katrin Meyer"),
+  ruesselsheim: person("Stefan Wagner"),
+  aschaffenburg: person("Julia Zimmermann"),
+  friedberg: person("Oliver Hartung"),
 };
 
 export const OBJEKTLEITUNGEN = {
-  hartmann: { name: "Nina Hartmann", email: "nina.hartmann@demo.example" },
-  kraemer: { name: "Jana Krämer", email: "jana.kraemer@demo.example" },
-  aydin: { name: "Selin Aydin", email: "selin.aydin@demo.example" },
-  wolf: { name: "Tobias Wolf", email: "tobias.wolf@demo.example" },
-  lorenz: { name: "Petra Lorenz", email: "petra.lorenz@demo.example" },
-  fuchs: { name: "Daniel Fuchs", email: "daniel.fuchs@demo.example" },
-  vogel: { name: "Miriam Vogel", email: "miriam.vogel@demo.example" },
-  braun: { name: "Stefan Braun", email: "stefan.braun@demo.example" },
-  keller: { name: "Anja Keller", email: "anja.keller@demo.example" },
-  demir: { name: "Emre Demir", email: "emre.demir@demo.example" },
-  schuster: { name: "Katrin Schuster", email: "katrin.schuster@demo.example" },
-  neumann: { name: "Jens Neumann", email: "jens.neumann@demo.example" },
-  petrovic: { name: "Ivana Petrović", email: "ivana.petrovic@demo.example" },
-  roth: { name: "Sabine Roth", email: "sabine.roth@demo.example" },
-  winkler: { name: "Markus Winkler", email: "markus.winkler@demo.example" },
-  albrecht: { name: "Lena Albrecht", email: "lena.albrecht@demo.example" },
+  hartmann: person("Nina Hartmann"),
+  kraemer: person("Jana Krämer"),
+  aydin: person("Selin Aydin"),
+  wolf: person("Tobias Wolf"),
+  lorenz: person("Petra Lorenz"),
+  fuchs: person("Daniel Fuchs"),
+  vogel: person("Miriam Vogel"),
+  braun: person("Stefan Braun"),
+  keller: person("Anja Keller"),
+  demir: person("Emre Demir"),
+  schuster: person("Katrin Schuster"),
+  neumann: person("Jens Neumann"),
+  petrovic: person("Ivana Petrović"),
+  roth: person("Sabine Roth"),
+  winkler: person("Markus Winkler"),
+  albrecht: person("Lena Albrecht"),
   // Wiesbaden (Zugänge)
   hoffmann: person("Lukas Hoffmann"),
   richter: person("Julia Richter"),

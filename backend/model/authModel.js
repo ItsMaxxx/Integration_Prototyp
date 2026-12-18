@@ -3,6 +3,7 @@
 import crypto from "crypto";
 import { styleText } from "node:util";
 import * as db from "./database.js";
+import { HAUPTKONTEN } from "../scripts/demo-daten.js";
 
 // Passwort-Hashing mit scrypt aus node:crypto (keine native Abhängigkeit wie bcrypt nötig)
 export function hashPasswort(passwort) {
@@ -42,20 +43,17 @@ export function login(email, passwort, rolle) {
   }
 }
 
-// Legt beim ersten Start die Demo-Objektleitung aus der .env an. Die Rollen und die beiden Konten der Leitung folgen
+// Legt beim ersten Start das Hauptkonto der Objektleitung an (demo-daten.js). Die Rollen und die beiden Konten der Leitung folgen
 // in seedDemoRollen, weil es die Ebenen erst nach den Demo-Daten gibt.
 export function seedDemoBenutzer() {
   if (db.countBenutzer() > 0) return false;
-  db.insertBenutzer({
-    email: process.env.DEMO_EMAIL.trim().toLowerCase(),
-    passwortHash: hashPasswort(process.env.DEMO_PASSWORT),
-    name: "Martin Schneider",
-  });
-  console.log(styleText("green", `Demo-Benutzer ${process.env.DEMO_EMAIL} angelegt.`));
+  const { name, email, passwort } = HAUPTKONTEN.objektleitung;
+  db.insertBenutzer({ email, passwortHash: hashPasswort(passwort), name });
+  console.log(styleText("green", `Demo-Benutzer ${email} angelegt.`));
   return true;
 }
 
-// Je Ebene ein Demo-Konto mit genau einer Rolle und demselben Passwort (DEMO_PASSWORT).
+// Je Ebene ein Hauptkonto mit genau einer Rolle und eigenem Passwort.
 // Das Objekt ohne Objektleitung wird der Demo-Objektleitung zugeordnet.
 export function seedDemoRollen() {
   const benutzer = db.getAlleBenutzer()[0];
@@ -64,12 +62,12 @@ export function seedDemoRollen() {
   for (const o of db.getAlleObjekte()) if (!o.objektleitung_id) db.setObjektleitung(o.id, benutzer.id);
 
   const leitungen = [
-    { rolle: "bereichsleitung", einheit: db.getErsterBereich(), name: "Claudia Berger", email: process.env.DEMO_EMAIL_BEREICH || "bereichsleiter@proofm.de" },
-    { rolle: "niederlassungsleitung", einheit: db.getAlleEinheiten().find((e) => e.typ === "niederlassung"), name: "Thomas Reuter", email: process.env.DEMO_EMAIL_NIEDERLASSUNG || "niederlassungsleiter@proofm.de" },
+    { rolle: "bereichsleitung", einheit: db.getErsterBereich(), ...HAUPTKONTEN.bereichsleitung },
+    { rolle: "niederlassungsleitung", einheit: db.getAlleEinheiten().find((e) => e.typ === "niederlassung"), ...HAUPTKONTEN.niederlassungsleitung },
   ];
-  for (const { rolle, einheit, name, email } of leitungen) {
+  for (const { rolle, einheit, name, email, passwort } of leitungen) {
     if (!einheit) continue;
-    const id = db.insertBenutzer({ email: email.trim().toLowerCase(), passwortHash: hashPasswort(process.env.DEMO_PASSWORT), name });
+    const id = db.insertBenutzer({ email, passwortHash: hashPasswort(passwort), name });
     db.insertRolle({ benutzerId: id, rolle, einheitId: einheit.id });
   }
   return true;
